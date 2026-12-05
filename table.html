@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salomanje · Poker Masası</title>
+  <style>
+    :root {
+      --bg: #070c18;
+      --card: #101930;
+      --felt: #134e32;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #f87171;
+      --warning: #fbbf24;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #15284c, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--border);
+      background: rgba(11, 18, 36, 0.9); flex-wrap: wrap;
+    }
+
+    .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .topbar-title { font-size: 1.15rem; font-weight: 700; }
+
+    .pill {
+      font-size: 0.82rem; padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: rgba(255, 255, 255, 0.05); color: var(--muted);
+    }
+
+    .pill-dealer {
+      background: rgba(251, 191, 36, 0.18);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fde047;
+      font-weight: 700;
+    }
+
+    .btn {
+      padding: 9px 15px; border-radius: 8px; font-weight: 600; font-size: 0.88rem;
+      border: 1px solid var(--border); background: rgba(255, 255, 255, 0.08);
+      color: var(--text); cursor: pointer;
+    }
+
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; }
+    .btn:hover { background: rgba(255, 255, 255, 0.15); }
+    .btn-primary { background: var(--accent); color: #06101c; border-color: transparent; }
+    .btn-start { background: var(--accent-2); color: #052e16; border-color: transparent; }
+    .btn-warn { background: var(--warning); color: #1c1917; border-color: transparent; }
+    .btn-danger { background: rgba(248, 113, 113, 0.18); color: var(--danger); border-color: rgba(248, 113, 113, 0.4); }
+
+    .stage {
+      flex: 1; width: 100%; max-width: 1320px; margin: 0 auto;
+      padding: 22px; display: flex; flex-direction: column; gap: 18px;
+    }
+
+    .poker-arena {
+      background: radial-gradient(circle at center, #1b6b45, var(--felt) 75%);
+      border: 2px solid rgba(34, 197, 94, 0.45); border-radius: 24px;
+      padding: 26px; box-shadow: 0 25px 70px rgba(0, 0, 0, 0.55);
+      display: flex; flex-direction: column; gap: 20px;
+    }
+
+    .arena-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+    .pot-box {
+      background: rgba(0, 0, 0, 0.38); border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px; padding: 10px 16px;
+    }
+
+    .pot-box strong { font-size: 1.2rem; color: #fde047; }
+
+    .summary-banner {
+      background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(253, 224, 71, 0.45);
+      color: #fef08a; padding: 10px 16px; border-radius: 10px;
+      font-weight: 600; text-align: center; font-size: 0.94rem;
+    }
+
+    .board-area { text-align: center; padding: 8px 0; }
+    .board-label { font-size: 0.82rem; color: #dcfce7; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .cards-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; min-height: 48px; align-items: center; }
+
+    .playing-card {
+      background: #ffffff; color: #0f172a; font-weight: 800; font-size: 1.08rem;
+      padding: 9px 14px; border-radius: 8px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+      user-select: none;
+    }
+
+    .playing-card.selectable { cursor: pointer; transition: transform 0.12s ease, box-shadow 0.12s ease; }
+    .playing-card.selectable:hover { transform: translateY(-3px); }
+    .playing-card.selected-drop {
+      outline: 3px solid #f87171;
+      background: #fee2e2;
+      transform: translateY(-6px);
+    }
+
+    .playing-card.red { color: #dc2626; }
+    .playing-card.back {
+      background: linear-gradient(135deg, #1e3a8a, #0f172a);
+      color: #93c5fd; border: 1px solid rgba(147, 197, 253, 0.4);
+    }
+
+    .seats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+
+    .seat-card {
+      background: rgba(11, 18, 36, 0.9); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 7px;
+    }
+
+    .seat-card.active-turn { border-color: #fde047; box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.45); }
+    .seat-card.st-invited { border-style: dashed; opacity: 0.85; }
+    .seat-card.st-cancelled, .seat-card.st-left { opacity: 0.42; }
+
+    .seat-header { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .seat-identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .seat-email { font-weight: 700; font-size: 0.9rem; word-break: break-all; }
+
+    .seat-avatar {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: rgba(56, 189, 248, 0.22); color: #7dd3fc;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.8rem; overflow: hidden; flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .seat-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .pos-badges { display: flex; gap: 5px; flex-wrap: wrap; }
+    .pos-badge { font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+    .pos-d { background: #fde047; color: #1c1917; }
+    .pos-sb { background: #38bdf8; color: #082f49; }
+    .pos-bb { background: #fb923c; color: #431407; }
+
+    .seat-status { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+    .st-joined { background: rgba(34, 197, 94, 0.18); color: var(--accent-2); }
+    .st-invited { background: rgba(251, 191, 36, 0.18); color: var(--warning); }
+    .st-cancelled, .st-left { background: rgba(148, 163, 184, 0.18); color: var(--muted); }
+
+    .controls-panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 22px; display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; flex-wrap: wrap;
+    }
+
+    .action-buttons { display: flex; gap: 9px; flex-wrap: wrap; align-items: flex-start; }
+
+    .raise-group { display: inline-flex; flex-direction: column; align-items: stretch; gap: 5px; }
+
+    .raise-input {
+      width: 112px; padding: 7px 10px; border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22); background: #090f1f;
+      color: var(--text); font-size: 0.92rem; font-weight: 600;
+      text-align: center; outline: none;
+    }
+    .raise-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25); }
+
+    .feedback { font-size: 0.9rem; min-height: 22px; }
+    .feedback.error { color: var(--danger); }
+    .feedback.success { color: var(--accent-2); }
+  </style>
+</head>
+<body>
+  <script src="/i18n.js"></script>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="backLobbyBtn" type="button" class="btn">← Lobby'ye Dön</button>
+      <button id="leaveGameBtn" type="button" class="btn btn-danger">Oyundan Çık</button>
+      <span id="tableTitle" class="topbar-title">Poker Masası</span>
+      <span id="gameModePill" class="pill">-</span>
+      <span id="deckInfoPill" class="pill">-</span>
+      <span id="dealerStatusPill" class="pill pill-dealer">-</span>
+      <span id="tableCapacityPill" class="pill">-</span>
+      <span id="handNumberPill" class="pill">El #0</span>
+    </div>
+    <div class="topbar-left">
+      <span id="currentUserPill" class="pill">-</span>
+      <div id="langSelectWrap"></div>
+      <button id="refreshTableBtn" type="button" class="btn">Yenile</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="poker-arena">
+      <div class="arena-top">
+        <div class="pot-box">
+          <div id="potLabel" style="font-size:0.75rem;color:#dcfce7;">MASA POTU</div>
+          <strong id="potAmount">0</strong>
+        </div>
+        <div class="pot-box">
+          <div id="roundBetLabel" style="font-size:0.75rem;color:#dcfce7;">TUR / BAHİS</div>
+          <strong id="roundName">BEKLEME</strong>
+        </div>
+        <div class="pot-box">
+          <div id="nextTurnLabel" style="font-size:0.75rem;color:#dcfce7;">SIRADAKİ OYUNCU</div>
+          <strong id="turnPlayer">-</strong>
+        </div>
+      </div>
+
+      <div id="handSummaryBanner" class="summary-banner"></div>
+
+      <div class="board-area">
+        <div id="boardLabel" class="board-label">Ortak Kartlar</div>
+        <div id="communityCards" class="cards-row">
+          <span class="pill">Kart bekleniyor</span>
+        </div>
+      </div>
+
+      <div id="seatsGrid" class="seats-grid">
+        <div class="seat-card">...</div>
+      </div>
+    </section>
+
+    <section class="controls-panel">
+      <div>
+        <div id="tableFeedback" class="feedback" role="status"></div>
+        <div id="myHandHint" style="font-size:0.86rem;color:#7dd3fc;font-weight:600;"></div>
+      </div>
+
+      <div id="ownerAndTurnActions" class="action-buttons"></div>
+    </section>
+  </main>
+
+  <script>
+    const t = (key, params = {}) => window.SalomanjeI18N.t(key, params);
+
+    const rawUser = sessionStorage.getItem("projem_user");
+    if (!rawUser) window.location.replace("/index.html");
+
+    const me = rawUser ? JSON.parse(rawUser) : null;
+    const myEmail = me?.email || "";
+    const myId = Number(me?.id || 0);
+
+    const params = new URLSearchParams(window.location.search);
+    const tableId = Number(params.get("tableId") || 0);
+    if (!tableId) window.location.replace("/lobby.html");
+
+    let selectedDropIndices = new Set();
+    let persistentRaiseInput = null;
+    let userModifiedRaise = false;
+    let lastDefaultRaiseStep = null;
+
+    function labelOfPlayer(p) {
+      const nick = String(p?.nickname || "").trim();
+      if (nick) return nick;
+      return String(p?.display_name || p?.email || "-").trim();
+    }
+
+    function applyStaticTranslations() {
+      document.title = t("tablePageTitle");
+      document.getElementById("backLobbyBtn").textContent = t("backLobby");
+      document.getElementById("leaveGameBtn").textContent = t("leaveGame");
+      document.getElementById("refreshTableBtn").textContent = t("refresh");
+      document.getElementById("potLabel").textContent = t("potLabel");
+      document.getElementById("roundBetLabel").textContent = t("roundBetLabel");
+      document.getElementById("nextTurnLabel").textContent = t("nextTurnLabel");
+      document.getElementById("currentUserPill").textContent = labelOfPlayer(me);
+      if (window.__lastTableData) {
+        renderTable(window.__lastTableData);
+      }
+    }
+
+    window.SalomanjeI18N.renderLangSelect(
+      document.getElementById("langSelectWrap"),
+      () => applyStaticTranslations()
+    );
+
+    function createSeatAvatar(p) {
+      const wrap = document.createElement("span");
+      wrap.className = "seat-avatar";
+      const ch = String(labelOfPlayer(p)).trim().charAt(0).toUpperCase() || "?";
+      if (p.has_avatar && p.user_id) {
+        const img = document.createElement("img");
+        img.src = `/api/users/${p.user_id}/avatar?t=${Date.now()}`;
+        img.alt = ch;
+        img.onerror = () => {
+          img.remove();
+          wrap.textContent = ch;
+        };
+        wrap.appendChild(img);
+      } else {
+        wrap.textContent = ch;
+      }
+      return wrap;
+    }
+
+    function getSanitizedRaiseAmount(fallbackStep) {
+      const raw = persistentRaiseInput ? parseInt(persistentRaiseInput.value, 10) : NaN;
+      if (Number.isFinite(raw) && raw >= 1) {
+        return raw;
+      }
+      const fallback = Math.max(1, Number(fallbackStep) || 1);
+      if (persistentRaiseInput) {
+        persistentRaiseInput.value = String(fallback);
+      }
+      return fallback;
+    }
+
+    function ensureRaiseInput(defaultStep) {
+      const safeDefault = Math.max(1, Number(defaultStep) || 1);
+
+      if (!persistentRaiseInput) {
+        persistentRaiseInput = document.createElement("input");
+        persistentRaiseInput.type = "text";
+        persistentRaiseInput.inputMode = "numeric";
+        persistentRaiseInput.pattern = "[0-9]*";
+        persistentRaiseInput.className = "raise-input";
+        persistentRaiseInput.autocomplete = "off";
+        persistentRaiseInput.value = String(safeDefault);
+
+        persistentRaiseInput.addEventListener("focus", () => {
+          persistentRaiseInput.select();
+        });
+
+        persistentRaiseInput.addEventListener("input", () => {
+          const digitsOnly = persistentRaiseInput.value.replace(/\D+/g, "");
+          if (persistentRaiseInput.value !== digitsOnly) {
+            persistentRaiseInput.value = digitsOnly;
+          }
+          userModifiedRaise = digitsOnly.length > 0;
+        });
+
+        persistentRaiseInput.addEventListener("blur", () => {
+          const num = parseInt(persistentRaiseInput.value, 10);
+          if (!persistentRaiseInput.value.trim() || !Number.isFinite(num) || num < 1) {
+            persistentRaiseInput.value = "1";
+            userModifiedRaise = false;
+          }
+        });
+
+        persistentRaiseInput.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            const tbl = window.__lastTableData;
+            if (tbl) {
+              const step = tbl.game_type === "zpoker" ? 10 : Number(tbl.min_raise || 20);
+              const amt = getSanitizedRaiseAmount(step);
+              userModifiedRaise = false;
+              sendAction(tbl.id, "raise", amt);
+            }
+          }
+        });
+      }
+
+      persistentRaiseInput.placeholder = String(safeDefault);
+      if (!userModifiedRaise && lastDefaultRaiseStep !== safeDefault) {
+        persistentRaiseInput.value = String(safeDefault);
+      }
+      lastDefaultRaiseStep = safeDefault;
+
+      return persistentRaiseInput;
+    }
+
+    document.getElementById("backLobbyBtn").addEventListener("click", () => {
+      window.location.href = "/lobby.html";
+    });
+    document.getElementById("refreshTableBtn").addEventListener("click", () => loadTableState());
+
+    document.getElementById("leaveGameBtn").addEventListener("click", async () => {
+      if (!confirm(t("leaveConfirm"))) return;
+      const res = await fetch("/api/poker/leave", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: myEmail, tableId }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setTableFeedback(data.message || t("leaveError"), "error");
+        return;
+      }
+      window.location.href = "/lobby.html";
+    });
+
+    const feedbackEl = document.getElementById("tableFeedback");
+    function setTableFeedback(msg, type = "") {
+      feedbackEl.textContent = msg || "";
+      feedbackEl.className = type ? `feedback ${type}` : "feedback";
+    }
+
+    function createCardSpan(cardStr, isBack = false, opts = {}) {
+      const span = document.createElement("span");
+      if (isBack) {
+        span.className = "playing-card back";
+        span.textContent = "🂠";
+        return span;
+      }
+      const isRed = cardStr.includes("♥") || cardStr.includes("♦");
+      span.className = `playing-card ${isRed ? "red" : ""}`;
+      if (opts.selectable) {
+        span.classList.add("selectable");
+        if (opts.selected) span.classList.add("selected-drop");
+        span.title = t("dropTooltip");
+        span.addEventListener("click", () => {
+          if (selectedDropIndices.has(opts.index)) {
+            selectedDropIndices.delete(opts.index);
+          } else if (selectedDropIndices.size < 4) {
+            selectedDropIndices.add(opts.index);
+          }
+          if (window.__lastTableData) renderTable(window.__lastTableData);
+        });
+      }
+      span.textContent = cardStr;
+      return span;
+    }
+
+    function formatDeckSummary(cfg) {
+      if (!cfg) return t("deckAll");
+      const excluded = [];
+      if (cfg.allow2 === false) excluded.push("2");
+      if (cfg.allow3 === false) excluded.push("3");
+      if (cfg.allow4 === false) excluded.push("4");
+      if (cfg.allow5 === false) excluded.push("5");
+      if (!excluded.length) return t("deckAll");
+      return t("deckExcluded", { list: excluded.join(", ") });
+    }
+
+    function renderTable(tbl) {
+      window.__lastTableData = tbl;
+      const isZ = tbl.game_type === "zpoker";
+      const isClosedDrawRound =
+        isZ && (tbl.current_round === "draw" || tbl.current_round === "final_bet");
+      const isClosedDrawPhase =
+        isZ && tbl.status === "in_progress" && tbl.dealing_step === "drawing_closed";
+      const dealerName = tbl.current_dealer_display || tbl.current_dealer_email || tbl.owner_email || "-";
+
+      if (tbl.current_turn_user_id !== myId || !isClosedDrawPhase) {
+        selectedDropIndices.clear();
+      }
+
+      document.getElementById("tableTitle").textContent = tbl.title;
+      document.getElementById("gameModePill").textContent = isZ
+        ? t("modeZpoker", { chips: tbl.starting_chips || 1000 })
+        : t("modeTexas", { chips: tbl.starting_chips || 1000 });
+      document.getElementById("deckInfoPill").textContent = formatDeckSummary(tbl.deck_config);
+      document.getElementById("dealerStatusPill").textContent = t("dealerDealing", { name: dealerName });
+      document.getElementById("tableCapacityPill").textContent = t("acceptedSeats", {
+        accepted: tbl.accepted_count,
+        max: tbl.max_seats,
+      });
+      document.getElementById("handNumberPill").textContent = `${t("handPrefix")} #${tbl.hand_number || 0}`;
+      document.getElementById("potAmount").textContent = `${tbl.pot} ${t("chipsUnit")}`;
+
+      document.getElementById("roundName").textContent =
+        tbl.status === "in_progress"
+          ? `${tbl.current_round.toUpperCase()} (${t("betLabel")}: ${tbl.current_bet})`
+          : t("waiting");
+
+      const turnPlayerObj = tbl.players.find((p) => p.user_id === tbl.current_turn_user_id);
+      document.getElementById("turnPlayer").textContent =
+        tbl.status === "in_progress" &&
+        (tbl.dealing_step === "betting" || tbl.dealing_step === "drawing_closed") &&
+        tbl.current_round !== "showdown"
+          ? (turnPlayerObj ? labelOfPlayer(turnPlayerObj) : "-")
+          : "-";
+
+      const bannerEl = document.getElementById("handSummaryBanner");
+      bannerEl.style.display = "block";
+      bannerEl.textContent = tbl.last_hand_summary
+        ? `${tbl.last_hand_summary} · ${t("nextDealerPrefix")}: ${t("dealerDealing", { name: dealerName })}`
+        : t("dealerDealing", { name: dealerName });
+
+      const commEl = document.getElementById("communityCards");
+      commEl.innerHTML = "";
+      if (isZ) {
+        document.getElementById("boardLabel").textContent = isClosedDrawRound
+          ? t("zpokerClosedBoard")
+          : t("zpokerOpenBoard");
+        if (tbl.shared_card) {
+          commEl.appendChild(createCardSpan(tbl.shared_card));
+        } else {
+          commEl.innerHTML = `<span class="pill">${t("waitingCards")}</span>`;
+        }
+      } else {
+        const commCards = Array.isArray(tbl.community_cards) ? tbl.community_cards : [];
+        document.getElementById("boardLabel").textContent = `${t("communityBoard")} · ${commCards.length}/5`;
+        if (commCards.length === 0) {
+          commEl.innerHTML = `<span class="pill">${t("noCommunityCards")}</span>`;
+        } else {
+          commCards.forEach((c) => commEl.appendChild(createCardSpan(c)));
+        }
+      }
+
+      const seatsGrid = document.getElementById("seatsGrid");
+      seatsGrid.innerHTML = "";
+
+      tbl.players.forEach((p) => {
+        const card = document.createElement("div");
+        const isTurn =
+          tbl.status === "in_progress" &&
+          (tbl.dealing_step === "betting" || tbl.dealing_step === "drawing_closed") &&
+          tbl.current_round !== "showdown" &&
+          tbl.current_turn_user_id === p.user_id;
+        card.className = `seat-card st-${p.status} ${isTurn ? "active-turn" : ""}`;
+
+        const top = document.createElement("div");
+        top.className = "seat-header";
+
+        const identity = document.createElement("div");
+        identity.className = "seat-identity";
+        identity.appendChild(createSeatAvatar(p));
+
+        const em = document.createElement("span");
+        em.className = "seat-email";
+        em.textContent = `${p.seat_number ? `#${p.seat_number} ` : ""}${labelOfPlayer(p)}`;
+        identity.appendChild(em);
+
+        const st = document.createElement("span");
+        st.className = `seat-status st-${p.status}`;
+        st.textContent =
+          p.status === "joined"
+            ? p.folded ? t("stFold") : p.all_in ? t("stAllIn") : t("stJoined")
+            : p.status === "invited" ? t("stInvited")
+            : p.status === "left" ? t("stLeft") : t("stCancelled");
+
+        top.append(identity, st);
+        card.appendChild(top);
+
+        if (p.status === "joined") {
+          const badges = document.createElement("div");
+          badges.className = "pos-badges";
+          if (p.is_dealer) badges.innerHTML += `<span class="pos-badge pos-d">${t("dealerBadge")}</span>`;
+          if (p.is_sb) badges.innerHTML += `<span class="pos-badge pos-sb">SB</span>`;
+          if (p.is_bb) badges.innerHTML += `<span class="pos-badge pos-bb">BB</span>`;
+          if (badges.innerHTML) card.appendChild(badges);
+        }
+
+        const info = document.createElement("div");
+        info.style.fontSize = "0.82rem";
+        info.style.color = "var(--muted)";
+        info.textContent = `${t("chipsUnit")}: ${p.chips} / ${p.total_granted_chips || tbl.starting_chips || 1000} | ${t("betLabel")}: ${p.current_bet}`;
+        card.appendChild(info);
+
+        if (p.rebuy_requested && tbl.is_owner) {
+          const rebuyBox = document.createElement("div");
+          rebuyBox.style.display = "flex";
+          rebuyBox.style.gap = "6px";
+          rebuyBox.style.alignItems = "center";
+          rebuyBox.style.flexWrap = "wrap";
+
+          const amountVal = p.rebuy_amount || tbl.starting_chips || 1000;
+          const approveBtn = document.createElement("button");
+          approveBtn.type = "button";
+          approveBtn.className = "btn btn-start btn-sm";
+          approveBtn.textContent = t("rebuyGive", { amount: amountVal });
+          approveBtn.onclick = async () => {
+            const res = await fetch("/api/poker/rebuy/respond", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, tableId: tbl.id, targetUserId: p.user_id, approve: true }),
+            });
+            const data = await res.json();
+            setTableFeedback(data.message || "", data.ok ? "success" : "error");
+            await loadTableState();
+          };
+
+          const rejectBtn = document.createElement("button");
+          rejectBtn.type = "button";
+          rejectBtn.className = "btn btn-danger btn-sm";
+          rejectBtn.textContent = t("rebuyReject");
+          rejectBtn.onclick = async () => {
+            const res = await fetch("/api/poker/rebuy/respond", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, tableId: tbl.id, targetUserId: p.user_id, approve: false }),
+            });
+            const data = await res.json();
+            setTableFeedback(data.message || "", data.ok ? "success" : "error");
+            await loadTableState();
+          };
+
+          rebuyBox.append(approveBtn, rejectBtn);
+          card.appendChild(rebuyBox);
+        }
+
+        if (p.hand_rank_label) {
+          const hLbl = document.createElement("div");
+          hLbl.style.fontSize = "0.8rem";
+          hLbl.style.color = "#fde047";
+          hLbl.textContent = p.hand_rank_label;
+          card.appendChild(hLbl);
+        }
+
+        const cardsWrap = document.createElement("div");
+        cardsWrap.className = "cards-row";
+        cardsWrap.style.justifyContent = "flex-start";
+
+        for (let i = 0; i < (p.hidden_cards_count || 0); i++) {
+          cardsWrap.appendChild(createCardSpan("", true));
+        }
+
+        const canSelectMyDrop = isClosedDrawPhase && p.user_id === myId && isTurn;
+        (p.hole_cards || []).forEach((hc, idx) => {
+          cardsWrap.appendChild(
+            createCardSpan(hc, false, {
+              selectable: canSelectMyDrop,
+              selected: selectedDropIndices.has(idx),
+              index: idx,
+            })
+          );
+        });
+        if (cardsWrap.childNodes.length > 0) card.appendChild(cardsWrap);
+
+        seatsGrid.appendChild(card);
+      });
+
+      const mePlayer = tbl.players.find((p) => p.user_id === myId);
+      const hintParts = [];
+      if (mePlayer?.hand_rank_label) hintParts.push(t("myHandHint", { label: mePlayer.hand_rank_label }));
+      if (isClosedDrawPhase && tbl.current_turn_user_id === myId) {
+        hintParts.push(t("dropSelectHint", { count: selectedDropIndices.size }));
+      }
+      document.getElementById("myHandHint").textContent = hintParts.join("  |  ");
+
+      const panel = document.getElementById("ownerAndTurnActions");
+      panel.innerHTML = "";
+
+      if (mePlayer && mePlayer.status === "joined" && mePlayer.lost_over_80 && !tbl.is_owner) {
+        const amountVal = tbl.starting_chips || 1000;
+        const reqBtn = document.createElement("button");
+        reqBtn.type = "button";
+        reqBtn.className = "btn btn-warn";
+        reqBtn.disabled = Boolean(mePlayer.rebuy_requested);
+        reqBtn.textContent = mePlayer.rebuy_requested
+          ? t("rebuyRequestSent")
+          : t("rebuyRequestBtn", { amount: amountVal });
+        reqBtn.onclick = async () => {
+          const res = await fetch("/api/poker/rebuy/request", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: myEmail, tableId: tbl.id }),
+          });
+          const data = await res.json();
+          setTableFeedback(data.message || "", data.ok ? "success" : "error");
+          await loadTableState();
+        };
+        panel.appendChild(reqBtn);
+      }
+
+      const canDealNow =
+        Number(tbl.hand_number || 0) === 0 ? tbl.is_owner : tbl.is_current_dealer;
+
+      if (canDealNow && tbl.status !== "finished") {
+        if (
+          tbl.status === "in_progress" &&
+          (tbl.dealing_step === "revealing_board" ||
+            tbl.dealing_step === "revealing_showdown" ||
+            tbl.dealing_step === "dealing_zpoker_card")
+        ) {
+          const dealCardBtn = document.createElement("button");
+          dealCardBtn.type = "button";
+          dealCardBtn.className = "btn btn-warn";
+          dealCardBtn.textContent = isZ ? t("openNextCard") : t("openCard");
+          dealCardBtn.addEventListener("click", async () => {
+            const res = await fetch("/api/poker/deal-card", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, tableId: tbl.id }),
+            });
+            const data = await res.json();
+            setTableFeedback(data.message || "", data.ok ? "success" : "error");
+            await loadTableState();
+          });
+          panel.appendChild(dealCardBtn);
+        }
+
+        if (tbl.status === "lobby" || (tbl.current_round === "showdown" && tbl.dealing_step === "betting")) {
+          if (isZ) {
+            const openBtn = document.createElement("button");
+            openBtn.type = "button";
+            openBtn.className = "btn btn-start";
+            openBtn.textContent = tbl.status === "lobby" ? t("startOpen") : t("nextOpen");
+            openBtn.addEventListener("click", () => startHandWithMode(tbl.id, "open"));
+
+            const closedBtn = document.createElement("button");
+            closedBtn.type = "button";
+            closedBtn.className = "btn btn-warn";
+            closedBtn.textContent = tbl.status === "lobby" ? t("startClosed") : t("nextClosed");
+            closedBtn.addEventListener("click", () => startHandWithMode(tbl.id, "closed"));
+
+            panel.append(openBtn, closedBtn);
+          } else {
+            const startBtn = document.createElement("button");
+            startBtn.type = "button";
+            startBtn.className = "btn btn-start";
+            startBtn.textContent = tbl.status === "lobby" ? t("startOpen") : t("dealNextHand");
+            startBtn.addEventListener("click", () => startHandWithMode(tbl.id, "open"));
+            panel.appendChild(startBtn);
+          }
+        }
+      }
+
+      if (
+        isClosedDrawPhase &&
+        tbl.current_turn_user_id === myId &&
+        mePlayer &&
+        !mePlayer.folded
+      ) {
+        const count = selectedDropIndices.size;
+        const drawBtn = document.createElement("button");
+        drawBtn.type = "button";
+        drawBtn.className = "btn btn-primary";
+        drawBtn.textContent = count === 0 ? t("drawNone") : t("drawCount", { count });
+        drawBtn.addEventListener("click", async () => {
+          const dropIndices = Array.from(selectedDropIndices);
+          selectedDropIndices.clear();
+          const res = await fetch("/api/poker/draw", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: myEmail, tableId: tbl.id, dropIndices }),
+          });
+          const data = await res.json();
+          setTableFeedback(data.message || "", data.ok ? "success" : "error");
+          await loadTableState();
+        });
+        panel.appendChild(drawBtn);
+      }
+
+      if (
+        tbl.status === "in_progress" &&
+        tbl.dealing_step === "betting" &&
+        tbl.current_round !== "showdown" &&
+        tbl.current_turn_user_id === myId &&
+        mePlayer &&
+        !mePlayer.folded &&
+        !mePlayer.all_in
+      ) {
+        const defaultStep = isZ ? 10 : Number(tbl.min_raise || 20);
+        const highestActiveBet = Math.max(
+          Number(tbl.current_bet || 0),
+          ...tbl.players.filter((pl) => pl.status === "joined" && !pl.folded).map((pl) => Number(pl.current_bet || 0))
+        );
+        const toCall = Math.max(0, highestActiveBet - Number(mePlayer.current_bet || 0));
+
+        if (toCall === 0) {
+          const checkBtn = document.createElement("button");
+          checkBtn.type = "button";
+          checkBtn.className = "btn btn-primary";
+          checkBtn.textContent = t("check");
+          checkBtn.onclick = () => sendAction(tbl.id, "check", 0);
+          panel.appendChild(checkBtn);
+        } else {
+          const callBtn = document.createElement("button");
+          callBtn.type = "button";
+          callBtn.className = "btn btn-primary";
+          callBtn.textContent = `${t("call")} (+${Math.min(toCall, mePlayer.chips)})`;
+          callBtn.onclick = () => sendAction(tbl.id, "call", 0);
+          panel.appendChild(callBtn);
+        }
+
+        const raiseGroup = document.createElement("div");
+        raiseGroup.className = "raise-group";
+
+        const raiseBtn = document.createElement("button");
+        raiseBtn.type = "button";
+        raiseBtn.className = "btn btn-start";
+        raiseBtn.textContent = t("raise");
+
+        const raiseInput = ensureRaiseInput(defaultStep);
+
+        raiseBtn.onclick = () => {
+          const amt = getSanitizedRaiseAmount(defaultStep);
+          userModifiedRaise = false;
+          sendAction(tbl.id, "raise", amt);
+        };
+
+        raiseGroup.append(raiseBtn, raiseInput);
+
+        const allInBtn = document.createElement("button");
+        allInBtn.type = "button";
+        allInBtn.className = "btn btn-warn";
+        allInBtn.textContent = `${t("allIn")} (${mePlayer.chips})`;
+        allInBtn.onclick = () => sendAction(tbl.id, "allin", 0);
+
+        const foldBtn = document.createElement("button");
+        foldBtn.type = "button";
+        foldBtn.className = "btn btn-danger";
+        foldBtn.textContent = t("fold");
+        foldBtn.onclick = () => sendAction(tbl.id, "fold", 0);
+
+        panel.append(raiseGroup, allInBtn, foldBtn);
+      }
+    }
+
+    async function startHandWithMode(tableIdVal, mode) {
+      const res = await fetch("/api/poker/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: myEmail, tableId: tableIdVal, mode }),
+      });
+      const data = await res.json();
+      setTableFeedback(data.message || "", data.ok ? "success" : "error");
+      await loadTableState();
+    }
+
+    async function sendAction(tableIdVal, action, raiseAmount) {
+      const res = await fetch("/api/poker/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: myEmail, tableId: tableIdVal, action, raiseAmount }),
+      });
+      const data = await res.json();
+      setTableFeedback(data.message || "", data.ok ? "success" : "error");
+      await loadTableState();
+    }
+
+    async function loadTableState() {
+      try {
+        const res = await fetch(
+          `/api/poker/table?email=${encodeURIComponent(myEmail)}&tableId=${encodeURIComponent(tableId)}`
+        );
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          setTableFeedback(data.message || t("tableLoadError"), "error");
+          return;
+        }
+        renderTable(data.table);
+      } catch {
+        setTableFeedback(t("errNetwork"), "error");
+      }
+    }
+
+    applyStaticTranslations();
+    loadTableState();
+    setInterval(loadTableState, 2500);
+  </script>
+</body>
+</html>

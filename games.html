@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oyunlar</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #111827; color: #f9fafb; margin: 0; padding: 24px; }
+    .container { max-width: 960px; margin: 0 auto; }
+    .card { background: #1f2937; border: 1px solid #374151; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #4b5563; background: #111827; color: #f9fafb; }
+    button { cursor: pointer; background: #2563eb; border-color: #2563eb; }
+    button.secondary { background: #374151; border-color: #4b5563; }
+    .grid-8 { display: grid; grid-template-columns: repeat(8, 42px); gap: 4px; margin-top: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 64px); gap: 8px; margin-top: 10px; }
+    .cell { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    .mem-card { height: 64px; font-size: 22px; }
+    pre { background: #0f172a; padding: 10px; border-radius: 6px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Oyunlar</h1>
+
+    <div class="card">
+      <h3>Yeni Oyun Odası Oluştur</h3>
+      <div class="row">
+        <input id="emailInput" type="email" placeholder="E-posta" />
+        <select id="gameTypeSelect">
+          <option value="blackjack">Blackjack 21</option>
+          <option value="dice">Zar Düellosu</option>
+          <option value="minesweeper">Mayın Tarlası</option>
+          <option value="memory">Hafıza Kartları</option>
+          <option value="guess">Sayı Tahmini</option>
+          <option value="rps">Taş-Kağıt-Makas Plus</option>
+        </select>
+        <select id="modeSelect">
+          <option value="solo">Solo</option>
+          <option value="multi">Çok Oyunculu</option>
+        </select>
+        <input id="titleInput" type="text" placeholder="Oda adı" />
+        <input id="invitesInput" type="text" placeholder="Davetliler (virgülle)" />
+        <button id="createRoomBtn" type="button">Oluştur</button>
+        <button id="refreshBtn" type="button" class="secondary">Yenile</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Davetler ve Aktif Odalar</h3>
+      <div id="invitesBox"></div>
+      <div id="roomsBox"></div>
+    </div>
+
+    <div class="card" id="activeGameCard" style="display:none;">
+      <h3 id="gameTitleHeading">Oda</h3>
+      <p id="gameSummaryText"></p>
+      <div class="row" style="margin-bottom: 10px;">
+        <button id="startGameBtn" type="button">Başlat / Yeniden Başlat</button>
+        <button id="finishGameBtn" type="button" class="secondary">Bitir</button>
+      </div>
+      <div id="gameBoardContainer"></div>
+      <h4>Kayıtlar</h4>
+      <pre id="gameLogsBox"></pre>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const emailEl = document.getElementById("emailInput");
+    emailEl.value = params.get("email") || localStorage.getItem("userEmail") || "";
+
+    let currentRoomId = Number(params.get("roomId") || 0) || null;
+    let currentRoom = null;
+    let selectedMemoryIndices = [];
+
+    function getEmail() {
+      const val = emailEl.value.trim().toLowerCase();
+      if (val) localStorage.setItem("userEmail", val);
+      return val;
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...opts,
+      });
+      return res.json();
+    }
+
+    async function loadOverview() {
+      const email = getEmail();
+      if (!email) return;
+      const data = await api(`/api/games/overview?email=${encodeURIComponent(email)}`);
+      if (!data.ok) return;
+
+      const invitesBox = document.getElementById("invitesBox");
+      invitesBox.innerHTML = (data.invites || [])
+        .map(
+          (inv) => `
+          <div class="row" style="margin-bottom:6px;">
+            <span>Davet: <strong>${inv.title}</strong> (${inv.game_type}) - ${inv.owner_display}</span>
+            <button type="button" onclick="respondInvite(${inv.room_id}, 'accept')">Katıl</button>
+            <button type="button" class="secondary" onclick="respondInvite(${inv.room_id}, 'decline')">Reddet</button>
+          </div>`
+        )
+        .join("");
+
+      const roomsBox = document.getElementById("roomsBox");
+      roomsBox.innerHTML = (data.rooms || [])
+        .map(
+          (r) => `
+          <div class="row" style="margin-bottom:6px;">
+            <span>#${r.id} <strong>${r.title}</strong> [${r.game_type} / ${r.mode}] - Durum: ${r.status}</span>
+            <button type="button" onclick="openRoom(${r.id})">Aç</button>
+          </div>`
+        )
+        .join("");
+
+      if (currentRoomId) {
+        await openRoom(currentRoomId);
+      }
+    }
+
+    window.respondInvite = async (roomId, action) => {
+      await api("/api/games/respond", {
+        method: "POST",
+        body: JSON.stringify({ email: getEmail(), roomId, action }),
+      });
+      await loadOverview();
+    };
+
+    window.openRoom = async (roomId) => {
+      currentRoomId = roomId;
+      const data = await api(`/api/games/room?email=${encodeURIComponent(getEmail())}&roomId=${roomId}`);
+      if (!data.ok) return;
+      currentRoom = data.room;
+      renderRoom();
+    };
+
+    async function sendAction(action, extra = {}) {
+      if (!currentRoomId) return;
+      const data = await api("/api/games/action", {
+        method: "POST",
+        body: JSON.stringify({ email: getEmail(), roomId: currentRoomId, action, ...extra }),
+      });
+      if (data.ok && data.room) {
+        currentRoom = data.room;
+        renderRoom();
+      }
+    }
+
+    function renderRoom() {
+      const card = document.getElementById("activeGameCard");
+      if (!currentRoom) {
+        card.style.display = "none";
+        return;
+      }
+      card.style.display = "block";
+      document.getElementById("gameTitleHeading").textContent = `${currentRoom.title} (${currentRoom.game_type})`;
+      document.getElementById("gameSummaryText").textContent = currentRoom.state?.summary || "";
+      document.getElementById("gameLogsBox").textContent = (currentRoom.state?.logs || []).join("\n");
+
+      const boardEl = document.getElementById("gameBoardContainer");
+      const st = currentRoom.state || {};
+      const mePlayer = (currentRoom.players || []).find((p) => p.display_name && p.status === "joined");
+
+      if (currentRoom.game_type === "blackjack") {
+        boardEl.innerHTML = `
+          <p>Krupiyer: ${(st.dealer_cards || []).join(" ")} (Toplam: ${st.dealer_total ?? 0})</p>
+          <p>Oyuncular: ${(currentRoom.players || []).map((p) => `${p.display_name}: [${(p.hand_cards || []).join(" ")}] (${p.total}) Puan:${p.score}`).join(" | ")}</p>
+          <div class="row">
+            <button type="button" onclick="sendAction('hit')">Kart Çek (Hit)</button>
+            <button type="button" class="secondary" onclick="sendAction('stand')">Kal (Stand)</button>
+          </div>`;
+      } else if (currentRoom.game_type === "dice") {
+        const dice = (mePlayer && mePlayer.dice) || [];
+        boardEl.innerHTML = `
+          <p>Zarlarınız: [${dice.join(", ")}] | Kalan Atış: ${mePlayer?.rolls_left ?? 0}</p>
+          <div class="row">
+            <button type="button" onclick="sendAction('roll')">Zar At</button>
+            <button type="button" class="secondary" onclick="sendAction('score_dice')">Skoru Yaz</button>
+          </div>`;
+      } else if (currentRoom.game_type === "minesweeper") {
+        const board = st.board || [];
+        boardEl.innerHTML = `<div class="grid-8">${board
+          .map((cell, idx) => {
+            let label = cell.flagged ? "🚩" : !cell.revealed ? "■" : cell.mine ? "💣" : cell.adj || "";
+            return `<button type="button" class="cell" onclick="sendAction('open_cell', { cellIndex: ${idx} })" oncontextmenu="event.preventDefault(); sendAction('flag_cell', { cellIndex: ${idx} });">${label}</button>`;
+          })
+          .join("")}</div>`;
+      } else if (currentRoom.game_type === "memory") {
+        const cards = st.cards || [];
+        boardEl.innerHTML = `<div class="grid-4">${cards
+          .map((c, idx) => {
+            const open = c.matched || selectedMemoryIndices.includes(idx);
+            return `<button type="button" class="cell mem-card" onclick="pickMemoryCard(${idx})">${open ? c.symbol : "?"}</button>`;
+          })
+          .join("")}</div>`;
+      } else if (currentRoom.game_type === "guess") {
+        const guesses = (mePlayer && mePlayer.guesses) || [];
+        boardEl.innerHTML = `
+          <div class="row">
+            <input id="guessCodeInput" type="text" maxlength="4" placeholder="1-6 arası 4 hane" />
+            <button type="button" onclick="sendAction('guess_code', { guess: document.getElementById('guessCodeInput').value })">Tahmin Et</button>
+          </div>
+          <pre>${guesses.map((g) => `#${g.attempt}: ${g.guess} -> ${g.bulls}B / ${g.cows}C`).join("\n")}</pre>`;
+      } else if (currentRoom.game_type === "rps") {
+        boardEl.innerHTML = `
+          <p>Tur: ${st.round || 1} / ${st.max_rounds || 3}</p>
+          <div class="row">
+            <button type="button" onclick="sendAction('rps_pick', { choice: 'rock' })">Taş</button>
+            <button type="button" onclick="sendAction('rps_pick', { choice: 'paper' })">Kağıt</button>
+            <button type="button" onclick="sendAction('rps_pick', { choice: 'scissors' })">Makas</button>
+            <button type="button" onclick="sendAction('rps_pick', { choice: 'lizard' })">Kertenkele</button>
+            <button type="button" onclick="sendAction('rps_pick', { choice: 'spock' })">Spock</button>
+          </div>`;
+      }
+    }
+
+    window.pickMemoryCard = async (idx) => {
+      if (selectedMemoryIndices.includes(idx)) return;
+      selectedMemoryIndices.push(idx);
+      renderRoom();
+      if (selectedMemoryIndices.length === 2) {
+        const pair = [...selectedMemoryIndices];
+        selectedMemoryIndices = [];
+        await sendAction("flip_pair", { indices: pair });
+      }
+    };
+
+    document.getElementById("createRoomBtn").addEventListener("click", async () => {
+      const payload = {
+        email: getEmail(),
+        gameType: document.getElementById("gameTypeSelect").value,
+        mode: document.getElementById("modeSelect").value,
+        title: document.getElementById("titleInput").value,
+        inviteIdentifiers: document.getElementById("invitesInput").value,
+      };
+      const data = await api("/api/games/create", { method: "POST", body: JSON.stringify(payload) });
+      if (data.ok && data.room) {
+        currentRoomId = data.room.id;
+        await loadOverview();
+      }
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", loadOverview);
+    document.getElementById("startGameBtn").addEventListener("click", () => sendAction("start"));
+    document.getElementById("finishGameBtn").addEventListener("click", () => sendAction("finish"));
+
+    loadOverview();
+  </script>
+</body>
+</html>

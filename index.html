@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salomanje — Login / Sign Up</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+      --accent: #22d3ee;
+      --accent-text: #04131c;
+      --error: #f87171;
+      --success: #34d399;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 20px;
+    }
+    .auth-wrapper {
+      width: 100%;
+      max-width: 420px;
+    }
+    .lang-bar {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .lang-btn {
+      background: rgba(17, 24, 39, 0.85);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .lang-btn.active {
+      color: var(--accent-text);
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .auth-card {
+      background: rgba(17, 24, 39, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #0b1120;
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+    .auth-tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .auth-tab.active {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+    }
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .field {
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #e5e7eb;
+    }
+    input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid #374151;
+      background: #0b1120;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus {
+      border-color: var(--accent);
+    }
+    .submit-btn {
+      width: 100%;
+      margin-top: 6px;
+      padding: 12px;
+      border: 0;
+      border-radius: 11px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .submit-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    .msg {
+      margin-top: 14px;
+      min-height: 20px;
+      font-size: 13px;
+      color: var(--error);
+    }
+    .msg.ok {
+      color: var(--success);
+    }
+  </style>
+</head>
+<body>
+  <div class="auth-wrapper">
+    <div class="lang-bar" aria-label="Language switcher">
+      <button type="button" class="lang-btn" data-lang="tr" onclick="setAuthLang('tr')">TR</button>
+      <button type="button" class="lang-btn" data-lang="en" onclick="setAuthLang('en')">EN</button>
+      <button type="button" class="lang-btn" data-lang="de" onclick="setAuthLang('de')">DE</button>
+      <button type="button" class="lang-btn" data-lang="fr" onclick="setAuthLang('fr')">FR</button>
+      <button type="button" class="lang-btn" data-lang="es" onclick="setAuthLang('es')">ES</button>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="tabLoginBtn" class="auth-tab active" onclick="setAuthMode('login')">Login</button>
+        <button type="button" id="tabSignupBtn" class="auth-tab" onclick="setAuthMode('signup')">Sign Up</button>
+      </div>
+
+      <h1 id="authTitle">Login</h1>
+      <p id="authSubtitle" class="subtitle"></p>
+
+      <form id="authForm" onsubmit="handleAuthSubmit(event)">
+        <div class="field">
+          <label id="lblEmail" for="authEmail"></label>
+          <input id="authEmail" type="email" required autocomplete="email" placeholder="name@example.com" />
+        </div>
+
+        <div id="nicknameGroup" class="field" style="display: none;">
+          <label id="lblNickname" for="authNickname"></label>
+          <input id="authNickname" type="text" maxlength="32" autocomplete="nickname" />
+        </div>
+
+        <div class="field">
+          <label id="lblPassword" for="authPassword"></label>
+          <input id="authPassword" type="password" required minlength="6" autocomplete="current-password" />
+        </div>
+
+        <button type="submit" id="authSubmitBtn" class="submit-btn"></button>
+        <div id="authMessage" class="msg" role="alert"></div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const AUTH_I18N = {
+      tr: {
+        tabLogin: "Giriş Yap",
+        tabSignup: "Kayıt Ol",
+        loginSubtitle: "E-posta adresin ve şifrenle oturum aç.",
+        signupSubtitle: "Yeni hesap oluştur ve hemen başla.",
+        emailLabel: "E-posta",
+        passwordLabel: "Şifre",
+        nicknameLabel: "Kullanıcı Adı (İsteğe bağlı)",
+        nicknamePlaceholder: "Örn: Oyuncu1",
+        passwordHint: "En az 6 karakter",
+        submitLogin: "Giriş Yap",
+        submitSignup: "Kayıt Ol",
+        shortPassword: "Şifre en az 6 karakter olmalıdır.",
+        signupSuccess: "Kayıt başarılı, yönlendiriliyor...",
+        requestFailed: "İşlem başarısız oldu.",
+      },
+      en: {
+        tabLogin: "Login",
+        tabSignup: "Sign Up",
+        loginSubtitle: "Sign in with your email and password.",
+        signupSubtitle: "Create a new account and get started.",
+        emailLabel: "Email",
+        passwordLabel: "Password",
+        nicknameLabel: "Nickname (Optional)",
+        nicknamePlaceholder: "e.g. Player1",
+        passwordHint: "At least 6 characters",
+        submitLogin: "Login",
+        submitSignup: "Sign Up",
+        shortPassword: "Password must be at least 6 characters.",
+        signupSuccess: "Registration successful, redirecting...",
+        requestFailed: "Request failed.",
+      },
+      de: {
+        tabLogin: "Anmelden",
+        tabSignup: "Registrieren",
+        loginSubtitle: "Melde dich mit deiner E-Mail-Adresse und deinem Passwort an.",
+        signupSubtitle: "Erstelle ein neues Konto und starte sofort.",
+        emailLabel: "E-Mail",
+        passwordLabel: "Passwort",
+        nicknameLabel: "Spitzname (Optional)",
+        nicknamePlaceholder: "z. B. Spieler1",
+        passwordHint: "Mindestens 6 Zeichen",
+        submitLogin: "Anmelden",
+        submitSignup: "Registrieren",
+        shortPassword: "Das Passwort muss mindestens 6 Zeichen lang sein.",
+        signupSuccess: "Registrierung erfolgreich, Weiterleitung...",
+        requestFailed: "Anfrage fehlgeschlagen.",
+      },
+      fr: {
+        tabLogin: "Connexion",
+        tabSignup: "Inscription",
+        loginSubtitle: "Connectez-vous avec votre e-mail et votre mot de passe.",
+        signupSubtitle: "Creez un nouveau compte et commencez.",
+        emailLabel: "E-mail",
+        passwordLabel: "Mot de passe",
+        nicknameLabel: "Pseudo (Optionnel)",
+        nicknamePlaceholder: "Ex. Joueur1",
+        passwordHint: "Au moins 6 caracteres",
+        submitLogin: "Connexion",
+        submitSignup: "Inscription",
+        shortPassword: "Le mot de passe doit contenir au moins 6 caracteres.",
+        signupSuccess: "Inscription reussie, redirection...",
+        requestFailed: "La requete a echoue.",
+      },
+      es: {
+        tabLogin: "Iniciar sesion",
+        tabSignup: "Registrarse",
+        loginSubtitle: "Inicia sesion con tu correo electronico y contrasena.",
+        signupSubtitle: "Crea una cuenta nueva y empieza ya.",
+        emailLabel: "Correo electronico",
+        passwordLabel: "Contrasena",
+        nicknameLabel: "Apodo (Opcional)",
+        nicknamePlaceholder: "Ej. Jugador1",
+        passwordHint: "Al menos 6 caracteres",
+        submitLogin: "Iniciar sesion",
+        submitSignup: "Registrarse",
+        shortPassword: "La contrasena debe tener al menos 6 caracteres.",
+        signupSuccess: "Registro completado, redirigiendo...",
+        requestFailed: "La solicitud fallo.",
+      },
+    };
+
+    const SUPPORTED_LANGS = Object.keys(AUTH_I18N);
+    let authMode = "login";
+
+    function resolveInitialLang() {
+      const urlLang = new URLSearchParams(window.location.search).get("lang");
+      const raw =
+        urlLang ||
+        (window.I18N && (window.I18N.lang || window.I18N.currentLang)) ||
+        localStorage.getItem("lang") ||
+        localStorage.getItem("salomanje_lang") ||
+        navigator.language ||
+        "tr";
+      const code = String(raw).toLowerCase().slice(0, 2);
+      return SUPPORTED_LANGS.includes(code) ? code : "en";
+    }
+
+    let currentLang = resolveInitialLang();
+
+    function tAuth(key) {
+      return (AUTH_I18N[currentLang] && AUTH_I18N[currentLang][key]) || AUTH_I18N.en[key] || key;
+    }
+
+    function setAuthLang(lang) {
+      const code = String(lang || "").toLowerCase().slice(0, 2);
+      currentLang = SUPPORTED_LANGS.includes(code) ? code : "en";
+      localStorage.setItem("lang", currentLang);
+      localStorage.setItem("salomanje_lang", currentLang);
+      document.documentElement.lang = currentLang;
+      applyAuthTexts();
+    }
+
+    function applyAuthTexts() {
+      const isSignup = authMode === "signup";
+      document.querySelectorAll(".lang-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.lang === currentLang);
+      });
+
+      document.getElementById("tabLoginBtn").textContent = tAuth("tabLogin");
+      document.getElementById("tabSignupBtn").textContent = tAuth("tabSignup");
+      document.getElementById("tabLoginBtn").classList.toggle("active", !isSignup);
+      document.getElementById("tabSignupBtn").classList.toggle("active", isSignup);
+
+      document.getElementById("authTitle").textContent = isSignup ? tAuth("tabSignup") : tAuth("tabLogin");
+      document.getElementById("authSubtitle").textContent = isSignup ? tAuth("signupSubtitle") : tAuth("loginSubtitle");
+      document.getElementById("lblEmail").textContent = tAuth("emailLabel");
+      document.getElementById("lblNickname").textContent = tAuth("nicknameLabel");
+      document.getElementById("authNickname").placeholder = tAuth("nicknamePlaceholder");
+      document.getElementById("lblPassword").textContent = tAuth("passwordLabel");
+      document.getElementById("authPassword").placeholder = tAuth("passwordHint");
+      document.getElementById("authPassword").autocomplete = isSignup ? "new-password" : "current-password";
+      document.getElementById("authSubmitBtn").textContent = isSignup ? tAuth("submitSignup") : tAuth("submitLogin");
+      document.getElementById("nicknameGroup").style.display = isSignup ? "block" : "none";
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode === "signup" ? "signup" : "login";
+      const msgEl = document.getElementById("authMessage");
+      msgEl.textContent = "";
+      msgEl.className = "msg";
+      applyAuthTexts();
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      const msgEl = document.getElementById("authMessage");
+      const submitBtn = document.getElementById("authSubmitBtn");
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const nickname = document.getElementById("authNickname").value.trim();
+
+      msgEl.textContent = "";
+      msgEl.className = "msg";
+
+      if (password.length < 6) {
+        msgEl.textContent = tAuth("shortPassword");
+        return;
+      }
+
+      const endpoint = authMode === "signup" ? "/api/auth/register" : "/api/auth/login";
+      const payload =
+        authMode === "signup"
+          ? { email, password, nickname: nickname || undefined, lang: currentLang }
+          : { email, password, lang: currentLang };
+
+      submitBtn.disabled = true;
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-lang": currentLang,
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok || !data.ok) {
+          msgEl.textContent = data.message || tAuth("requestFailed");
+          return;
+        }
+
+        if (data.user) {
+          sessionStorage.setItem("projem_user", JSON.stringify(data.user));
+          localStorage.setItem("salomanje_user", JSON.stringify(data.user));
+        }
+        msgEl.className = "msg ok";
+        msgEl.textContent = authMode === "signup" ? (data.message || tAuth("signupSuccess")) : "";
+        window.location.href = "/lobby.html";
+      } catch (err) {
+        msgEl.textContent = tAuth("requestFailed");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      setAuthLang(currentLang);
+    });
+  </script>
+</body>
+</html>

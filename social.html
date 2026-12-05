@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arkadaş ve Grup Yönetimi - Projem1</title>
+  <style>
+    :root {
+      --bg: #0b1224;
+      --card: #131d36;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #f87171;
+      --warning: #fbbf24;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 16px 28px; border-bottom: 1px solid var(--border);
+      background: rgba(19, 29, 54, 0.75); flex-wrap: wrap;
+    }
+
+    .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .topbar-title { font-size: 1.2rem; font-weight: 700; }
+
+    .user-pill {
+      font-size: 0.85rem; padding: 5px 12px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+    }
+
+    .btn {
+      padding: 9px 14px; border-radius: 8px; font-weight: 600; font-size: 0.88rem;
+      border: 1px solid var(--border); background: rgba(255, 255, 255, 0.06);
+      color: var(--text); cursor: pointer;
+    }
+
+    .btn:hover { background: rgba(255, 255, 255, 0.12); }
+    .btn-primary { background: var(--accent); color: #06101c; border-color: transparent; }
+    .btn-success { background: rgba(34, 197, 94, 0.2); color: var(--accent-2); border-color: rgba(34, 197, 94, 0.4); }
+    .btn-danger { background: rgba(248, 113, 113, 0.18); color: var(--danger); border-color: rgba(248, 113, 113, 0.35); }
+
+    .container {
+      max-width: 1180px; margin: 28px auto; padding: 0 20px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 22px;
+    }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px;
+    }
+
+    .card h2 { font-size: 1.12rem; }
+    .muted { color: var(--muted); font-size: 0.9rem; line-height: 1.45; }
+
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+    input[type="email"], input[type="text"], textarea {
+      flex: 1; min-width: 180px; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16); background: #0c1428;
+      color: var(--text); font-size: 0.92rem;
+    }
+
+    .list { display: flex; flex-direction: column; gap: 10px; }
+
+    .item {
+      padding: 12px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border); display: flex; justify-content: space-between;
+      align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+
+    .person-box { display: flex; align-items: center; gap: 10px; }
+
+    .avatar-dot {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: rgba(56, 189, 248, 0.2); color: #7dd3fc;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.82rem; overflow: hidden; flex-shrink: 0;
+    }
+    .avatar-dot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .badge {
+      font-size: 0.75rem; padding: 2px 8px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15); color: #7dd3fc; font-weight: 600;
+    }
+
+    .feedback { font-size: 0.9rem; min-height: 20px; }
+    .feedback.error { color: var(--danger); }
+    .feedback.success { color: var(--accent-2); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="backLobbyBtn" type="button" class="btn">← Lobby'ye Dön</button>
+      <span class="topbar-title">Arkadaş ve Grup Yönetimi</span>
+      <span id="userBadge" class="user-pill">Yükleniyor...</span>
+    </div>
+    <div class="topbar-left">
+      <button id="refreshBtn" type="button" class="btn">Yenile</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>Arkadaş Ekle</h2>
+      <p class="muted">Kayıtlı kullanıcı nickname'i veya e-postasıyla arkadaşlık isteği gönderebilirsin.</p>
+      <form id="friendRequestForm" class="row">
+        <input id="friendEmailInput" type="text" placeholder="nickname veya arkadas@ornek.com" required />
+        <button type="submit" class="btn btn-primary">İstek Gönder</button>
+      </form>
+      <div id="socialFeedback" class="feedback" role="status"></div>
+
+      <h3 style="font-size:0.98rem;margin-top:4px;">Gelen İstekler</h3>
+      <div id="incomingRequestsList" class="list"></div>
+
+      <h3 style="font-size:0.98rem;margin-top:4px;">Giden İstekler</h3>
+      <div id="outgoingRequestsList" class="list"></div>
+
+      <h3 style="font-size:0.98rem;margin-top:4px;">Arkadaşlarım</h3>
+      <div id="friendsList" class="list"></div>
+    </section>
+
+    <section class="card">
+      <h2>Gruplarım</h2>
+      <p class="muted">Grup oluşturabilir, gelen grup davetlerini yanıtlayabilir ve gruba nickname veya e-posta ile üye davet edebilirsin.</p>
+      <form id="createGroupForm" class="row">
+        <input id="groupNameInput" type="text" placeholder="Yeni grup adı..." required />
+        <button type="submit" class="btn btn-primary">Grup Oluştur</button>
+      </form>
+
+      <h3 style="font-size:0.98rem;margin-top:4px;">Bekleyen Grup Davetleri</h3>
+      <div id="groupInvitesList" class="list"></div>
+
+      <h3 style="font-size:0.98rem;margin-top:4px;">Üye Olduğum Gruplar</h3>
+      <div id="groupsList" class="list"></div>
+    </section>
+  </main>
+
+  <script>
+    const rawUser = sessionStorage.getItem("projem_user");
+    if (!rawUser) window.location.replace("/index.html");
+    const me = rawUser ? JSON.parse(rawUser) : null;
+    const myEmail = me?.email || "";
+    document.getElementById("userBadge").textContent = me?.nickname ? `${me.nickname} (${myEmail})` : myEmail;
+
+    document.getElementById("backLobbyBtn").addEventListener("click", () => {
+      window.location.href = "/lobby.html";
+    });
+    document.getElementById("refreshBtn").addEventListener("click", () => loadAll());
+
+    const fbEl = document.getElementById("socialFeedback");
+    function setFeedback(msg, type = "") {
+      fbEl.textContent = msg || "";
+      fbEl.className = type ? `feedback ${type}` : "feedback";
+    }
+
+    function buildPersonBox(userId, hasAvatar, displayText, shortText) {
+      const box = document.createElement("div");
+      box.className = "person-box";
+      const av = document.createElement("span");
+      av.className = "avatar-dot";
+      const ch = String(shortText || displayText || "?").trim().charAt(0).toUpperCase() || "?";
+      if (hasAvatar && userId) {
+        const img = document.createElement("img");
+        img.src = `/api/users/${userId}/avatar?t=${Date.now()}`;
+        img.alt = ch;
+        img.onerror = () => {
+          img.remove();
+          av.textContent = ch;
+        };
+        av.appendChild(img);
+      } else {
+        av.textContent = ch;
+      }
+      const sp = document.createElement("span");
+      sp.textContent = displayText;
+      box.append(av, sp);
+      return box;
+    }
+
+    async function loadFriends() {
+      const res = await fetch(`/api/friends?email=${encodeURIComponent(myEmail)}`);
+      const data = await res.json();
+      if (!res.ok || !data.ok) return;
+
+      const incEl = document.getElementById("incomingRequestsList");
+      incEl.innerHTML = "";
+      if (!data.incoming?.length) {
+        incEl.innerHTML = `<p class="muted">Gelen arkadaşlık isteği yok.</p>`;
+      } else {
+        data.incoming.forEach((r) => {
+          const div = document.createElement("div");
+          div.className = "item";
+          div.appendChild(
+            buildPersonBox(r.sender_id, r.sender_has_avatar, r.sender_display || r.sender_email, r.sender_short)
+          );
+          const btns = document.createElement("div");
+          btns.className = "row";
+          const acc = document.createElement("button");
+          acc.className = "btn btn-success";
+          acc.textContent = "Kabul";
+          acc.onclick = async () => {
+            await fetch("/api/friends/respond", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, requestId: r.request_id, action: "accept" }),
+            });
+            await loadFriends();
+          };
+          const dec = document.createElement("button");
+          dec.className = "btn btn-danger";
+          dec.textContent = "Reddet";
+          dec.onclick = async () => {
+            await fetch("/api/friends/respond", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, requestId: r.request_id, action: "decline" }),
+            });
+            await loadFriends();
+          };
+          btns.append(acc, dec);
+          div.appendChild(btns);
+          incEl.appendChild(div);
+        });
+      }
+
+      const outEl = document.getElementById("outgoingRequestsList");
+      outEl.innerHTML = "";
+      if (!data.outgoing?.length) {
+        outEl.innerHTML = `<p class="muted">Bekleyen giden istek yok.</p>`;
+      } else {
+        data.outgoing.forEach((r) => {
+          const div = document.createElement("div");
+          div.className = "item";
+          div.appendChild(
+            buildPersonBox(r.target_id, r.target_has_avatar, r.target_display || r.target_email, r.target_short)
+          );
+          const badge = document.createElement("span");
+          badge.className = "badge";
+          badge.textContent = "Bekliyor";
+          div.appendChild(badge);
+          outEl.appendChild(div);
+        });
+      }
+
+      const frEl = document.getElementById("friendsList");
+      frEl.innerHTML = "";
+      if (!data.friends?.length) {
+        frEl.innerHTML = `<p class="muted">Henüz arkadaşın yok.</p>`;
+      } else {
+        data.friends.forEach((f) => {
+          const div = document.createElement("div");
+          div.className = "item";
+          div.appendChild(
+            buildPersonBox(f.friend_id, f.friend_has_avatar, f.friend_display || f.friend_email, f.friend_short)
+          );
+          const rm = document.createElement("button");
+          rm.className = "btn btn-danger";
+          rm.textContent = "Çıkar";
+          rm.onclick = async () => {
+            await fetch("/api/friends/remove", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, friendId: f.friend_id }),
+            });
+            await loadFriends();
+          };
+          div.appendChild(rm);
+          frEl.appendChild(div);
+        });
+      }
+    }
+
+    async function loadGroups() {
+      const res = await fetch(`/api/groups?email=${encodeURIComponent(myEmail)}`);
+      const data = await res.json();
+      if (!res.ok || !data.ok) return;
+
+      const invEl = document.getElementById("groupInvitesList");
+      invEl.innerHTML = "";
+      if (!data.invites?.length) {
+        invEl.innerHTML = `<p class="muted">Bekleyen grup daveti yok.</p>`;
+      } else {
+        data.invites.forEach((g) => {
+          const div = document.createElement("div");
+          div.className = "item";
+          div.innerHTML = `<div><strong>${g.group_name}</strong><div class="muted">Davet eden: ${g.invited_by_display || g.invited_by_email || g.owner_email}</div></div>`;
+          const btns = document.createElement("div");
+          btns.className = "row";
+          const acc = document.createElement("button");
+          acc.className = "btn btn-success";
+          acc.textContent = "Katıl";
+          acc.onclick = async () => {
+            await fetch("/api/groups/respond", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, groupId: g.group_id, action: "accept" }),
+            });
+            await loadGroups();
+          };
+          const dec = document.createElement("button");
+          dec.className = "btn btn-danger";
+          dec.textContent = "Reddet";
+          dec.onclick = async () => {
+            await fetch("/api/groups/respond", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, groupId: g.group_id, action: "decline" }),
+            });
+            await loadGroups();
+          };
+          btns.append(acc, dec);
+          div.appendChild(btns);
+          invEl.appendChild(div);
+        });
+      }
+
+      const grpEl = document.getElementById("groupsList");
+      grpEl.innerHTML = "";
+      if (!data.groups?.length) {
+        grpEl.innerHTML = `<p class="muted">Henüz bir gruba üye değilsin.</p>`;
+      } else {
+        data.groups.forEach((g) => {
+          const div = document.createElement("div");
+          div.className = "item";
+          const membersText = (g.members || []).map((m) => m.short_name || m.email).join(", ") || "-";
+          div.innerHTML = `
+            <div style="width:100%;">
+              <strong>${g.group_name}</strong> <span class="badge">${g.my_role}</span>
+              <div class="muted">Üyeler: ${membersText}</div>
+            </div>
+          `;
+          const invRow = document.createElement("div");
+          invRow.className = "row";
+          invRow.style.width = "100%";
+          const emailInp = document.createElement("input");
+          emailInp.type = "text";
+          emailInp.placeholder = "Gruba davet edilecek nickname veya e-posta...";
+          const sendBtn = document.createElement("button");
+          sendBtn.type = "button";
+          sendBtn.className = "btn btn-primary";
+          sendBtn.textContent = "Davet Et";
+          sendBtn.onclick = async () => {
+            const resInv = await fetch("/api/groups/invite", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, groupId: g.group_id, emails: [emailInp.value] }),
+            });
+            const dInv = await resInv.json();
+            setFeedback(dInv.message || "", dInv.ok ? "success" : "error");
+            emailInp.value = "";
+            await loadGroups();
+          };
+          invRow.append(emailInp, sendBtn);
+          div.appendChild(invRow);
+          grpEl.appendChild(div);
+        });
+      }
+    }
+
+    document.getElementById("friendRequestForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const targetEmail = document.getElementById("friendEmailInput").value.trim();
+      const res = await fetch("/api/friends/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: myEmail, targetEmail }),
+      });
+      const data = await res.json();
+      setFeedback(data.message || "", data.ok ? "success" : "error");
+      if (data.ok) document.getElementById("friendEmailInput").value = "";
+      await loadFriends();
+    });
+
+    document.getElementById("createGroupForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("groupNameInput").value.trim();
+      const res = await fetch("/api/groups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: myEmail, name }),
+      });
+      const data = await res.json();
+      setFeedback(data.message || "", data.ok ? "success" : "error");
+      if (data.ok) document.getElementById("groupNameInput").value = "";
+      await loadGroups();
+    });
+
+    async function loadAll() {
+      await Promise.all([loadFriends(), loadGroups()]);
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
