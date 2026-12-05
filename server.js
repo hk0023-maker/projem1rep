@@ -106,6 +106,9 @@ function trMsg(req, key, params = {}, parsedUrl = null, body = null) {
       nicknameExists: "Bu kullanici adi zaten kullanimda.",
       weakPassword: "Sifre en az 6 karakter olmalidir.",
       registered: "Kayit basarili.",
+      profileSaved: "Profil guncellendi.",
+      friendAdded: "Arkadas eklendi.",
+      groupCreated: "Grup olusturuldu.",
     },
     en: {
       userNotFound: "User not found.",
@@ -125,6 +128,9 @@ function trMsg(req, key, params = {}, parsedUrl = null, body = null) {
       nicknameExists: "Nickname is already in use.",
       weakPassword: "Password must be at least 6 characters.",
       registered: "Registration successful.",
+      profileSaved: "Profile updated.",
+      friendAdded: "Friend added.",
+      groupCreated: "Group created.",
     },
     de: {
       userNotFound: "Benutzer nicht gefunden.",
@@ -144,6 +150,9 @@ function trMsg(req, key, params = {}, parsedUrl = null, body = null) {
       nicknameExists: "Dieser Spitzname ist bereits vergeben.",
       weakPassword: "Das Passwort muss mindestens 6 Zeichen lang sein.",
       registered: "Registrierung erfolgreich.",
+      profileSaved: "Profil gespeichert.",
+      friendAdded: "Freund hinzugefugt.",
+      groupCreated: "Gruppe erstellt.",
     },
     fr: {
       userNotFound: "Utilisateur introuvable.",
@@ -163,6 +172,9 @@ function trMsg(req, key, params = {}, parsedUrl = null, body = null) {
       nicknameExists: "Ce pseudo est deja utilise.",
       weakPassword: "Le mot de passe doit contenir au moins 6 caracteres.",
       registered: "Inscription reussie.",
+      profileSaved: "Profil mis a jour.",
+      friendAdded: "Ami ajoute.",
+      groupCreated: "Groupe cree.",
     },
     es: {
       userNotFound: "Usuario no encontrado.",
@@ -182,6 +194,9 @@ function trMsg(req, key, params = {}, parsedUrl = null, body = null) {
       nicknameExists: "El apodo ya esta en uso.",
       weakPassword: "La contrasena debe tener al menos 6 caracteres.",
       registered: "Registro completado.",
+      profileSaved: "Perfil actualizado.",
+      friendAdded: "Amigo agregado.",
+      groupCreated: "Grupo creado.",
     },
   };
 
@@ -224,6 +239,18 @@ function serveStaticFile(res, fileEntry) {
   }
   res.writeHead(200, { "Content-Type": fileEntry.mime });
   fs.createReadStream(fullPath).pipe(res);
+}
+
+function serializeUser(user) {
+  const avatarVal = user.avatar || user.avatar_url || "";
+  return {
+    id: user.id,
+    email: user.email,
+    nickname: user.nickname || null,
+    name: getPublicName(user),
+    avatar: avatarVal,
+    avatar_url: avatarVal,
+  };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -280,12 +307,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, {
         ok: true,
         message: trMsg(req, "registered", {}, parsedUrl, body),
-        user: {
-          id: created.id,
-          email: created.email,
-          nickname: created.nickname || null,
-          name: getPublicName(created),
-        },
+        user: serializeUser(created),
       });
     } catch (err) {
       if (err && err.code === "23505") {
@@ -331,12 +353,7 @@ const server = http.createServer(async (req, res) => {
       await pool.query("UPDATE users SET last_login_at = NOW() WHERE id = $1", [user.id]).catch(() => {});
       return sendJson(res, 200, {
         ok: true,
-        user: {
-          id: user.id,
-          email: user.email,
-          nickname: user.nickname || null,
-          name: getPublicName(user),
-        },
+        user: serializeUser(user),
       });
     } catch (err) {
       return sendJson(res, 500, {
@@ -345,6 +362,121 @@ const server = http.createServer(async (req, res) => {
         detail: err.message,
       });
     }
+  }
+
+  if (path === "/api/profile" && (req.method === "GET" || req.method === "PUT")) {
+    try {
+      if (req.method === "GET") {
+        const email = normalizeEmail(parsedUrl.searchParams.get("email"));
+        if (!email) {
+          return sendJson(res, 400, { ok: false, message: trMsg(req, "missingCredentials", {}, parsedUrl) });
+        }
+        const user = await getUserByEmail(email);
+        if (!user) {
+          return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl) });
+        }
+        return sendJson(res, 200, { ok: true, user: serializeUser(user) });
+      }
+
+      const body = await readBody(req);
+      const email = normalizeEmail(body.email);
+      if (!email) {
+        return sendJson(res, 400, { ok: false, message: trMsg(req, "missingCredentials", {}, parsedUrl, body) });
+      }
+      const user = await getUserByEmail(email);
+      if (!user) {
+        return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
+      }
+
+      const nickname =
+        body.nickname !== undefined
+          ? String(body.nickname || "").trim().slice(0, 32) || null
+          : user.nickname || null;
+      const avatar =
+        body.avatar !== undefined ? String(body.avatar || "").trim() : user.avatar || user.avatar_url || "";
+
+      await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT").catch(() => {});
+      const { rows } = await pool.query(
+        `UPDATE users SET nickname = $1, avatar = $2 WHERE id = $3 RETURNING *`,
+        [nickname, avatar, user.id]
+      );
+      const updated = rows[0] || { ...user, nickname, avatar };
+
+      return sendJson(res, 200, {
+        ok: true,
+        message: trMsg(req, "profileSaved", {}, parsedUrl, body),
+        user: serializeUser(updated),
+      });
+    } catch (err) {
+      if (err && err.code === "23505") {
+        return sendJson(res, 409, { ok: false, message: trMsg(req, "nicknameExists", {}, parsedUrl) });
+      }
+      return sendJson(res, 500, {
+        ok: false,
+        message: trMsg(req, "serverError", {}, parsedUrl),
+        detail: err.message,
+      });
+    }
+  }
+
+  if (path === "/api/poker" && req.method === "GET") {
+    return sendJson(res, 200, { ok: true, invites: [], tables: [] });
+  }
+
+  if (path === "/api/poker/tables" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const title = String(body.name || "Salomanje Masası").trim().slice(0, 60) || "Salomanje Masası";
+      const id = `tbl_${crypto.randomBytes(6).toString("hex")}`;
+      return sendJson(res, 201, {
+        ok: true,
+        id,
+        table: {
+          id,
+          name: title,
+          variant: String(body.variant || "texas"),
+          max_seats: Number(body.max_seats) || 6,
+          starting_chips: Number(body.starting_chips) || 1000,
+          excluded_ranks: Array.isArray(body.excluded_ranks) ? body.excluded_ranks : [],
+        },
+        message: trMsg(req, "tableCreated", { title }, parsedUrl, body),
+      });
+    } catch (err) {
+      return sendJson(res, 500, {
+        ok: false,
+        message: trMsg(req, "serverError", {}, parsedUrl),
+        detail: err.message,
+      });
+    }
+  }
+
+  if (path === "/api/friends" && (req.method === "GET" || req.method === "POST")) {
+    if (req.method === "GET") {
+      return sendJson(res, 200, { ok: true, friends: [] });
+    }
+    const body = await readBody(req);
+    const target = String(body.target || "").trim();
+    if (!target) {
+      return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
+    }
+    return sendJson(res, 200, { ok: true, message: trMsg(req, "friendAdded", {}, parsedUrl, body) });
+  }
+
+  if (path === "/api/groups" && (req.method === "GET" || req.method === "POST")) {
+    if (req.method === "GET") {
+      return sendJson(res, 200, { ok: true, groups: [] });
+    }
+    const body = await readBody(req);
+    const name = String(body.name || "").trim();
+    if (!name) {
+      return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
+    }
+    const members = parseIdentifierList(body.members);
+    return sendJson(res, 201, {
+      ok: true,
+      group: { id: `grp_${crypto.randomBytes(4).toString("hex")}`, name, members },
+      message: trMsg(req, "groupCreated", {}, parsedUrl, body),
+    });
   }
 
   if (path.startsWith("/api/games/")) {
