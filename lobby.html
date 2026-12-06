@@ -3,440 +3,454 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Salomanje — Lobby</title>
+  <title>Salomanje · Lobby</title>
   <style>
     :root {
-      --bg: #0b1120;
-      --panel: #111827;
-      --panel-2: #0f172a;
-      --border: #1f2937;
-      --text: #f9fafb;
-      --muted: #9ca3af;
-      --accent: #22d3ee;
-      --accent-text: #04131c;
-      --success: #22c55e;
-      --danger: #ef4444;
-      --warning: #f59e0b;
+      --bg: #070c18;
+      --card: #101930;
+      --card-2: #0b1224;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --border: rgba(255, 255, 255, 0.1);
     }
 
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      margin: 0;
-      min-height: 100vh;
-      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #15284c, var(--bg) 65%);
       color: var(--text);
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
     }
 
     .topbar {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       padding: 14px 24px;
-      background: rgba(15, 23, 42, 0.92);
       border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 10;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 18px;
-      font-weight: 700;
-    }
-
-    .brand-badge {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      background: var(--accent);
-      color: var(--accent-text);
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-    }
-
-    .user-controls {
-      display: flex;
+      background: rgba(11, 18, 36, 0.9);
       flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
       align-items: center;
       gap: 10px;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .user-chip {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 12px;
+      padding: 5px 12px 5px 6px;
       border-radius: 999px;
-      background: var(--panel);
       border: 1px solid var(--border);
-      font-size: 13px;
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 0.86rem;
+      font-weight: 600;
     }
 
-    .avatar-dot {
-      width: 22px;
-      height: 22px;
+    .mini-avatar {
+      width: 28px;
+      height: 28px;
       border-radius: 50%;
-      background: rgba(34, 211, 238, 0.18);
-      color: var(--accent);
-      display: grid;
-      place-items: center;
-      font-size: 11px;
+      background: rgba(56, 189, 248, 0.22);
+      color: #7dd3fc;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       font-weight: 700;
+      font-size: 0.8rem;
       overflow: hidden;
+      flex-shrink: 0;
     }
 
-    .avatar-dot img {
+    .mini-avatar img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-    }
-
-    select, input, textarea, button {
-      font-family: inherit;
-    }
-
-    select, input, textarea {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid #334155;
-      background: var(--panel-2);
-      color: var(--text);
-      font-size: 14px;
-      outline: none;
-    }
-
-    select:focus, input:focus, textarea:focus {
-      border-color: var(--accent);
-    }
-
-    .topbar select {
-      width: auto;
-      padding: 7px 10px;
-      font-size: 13px;
+      display: block;
     }
 
     .btn {
-      border: 1px solid var(--border);
-      background: var(--panel);
-      color: var(--text);
       padding: 8px 14px;
-      border-radius: 10px;
-      font-size: 13px;
+      border-radius: 8px;
       font-weight: 600;
+      font-size: 0.86rem;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
       cursor: pointer;
     }
 
-    .btn:hover {
-      border-color: #475569;
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      color: var(--accent-text);
-      border-color: var(--accent);
-    }
-
-    .btn-success {
-      background: var(--success);
-      color: #052e16;
-      border-color: var(--success);
-    }
-
+    .btn:hover { background: rgba(255, 255, 255, 0.15); }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; }
+    .btn-primary { background: var(--accent); color: #06101c; border-color: transparent; }
+    .btn-start { background: var(--accent-2); color: #052e16; border-color: transparent; }
+    .btn-warn { background: var(--warning); color: #1c1917; border-color: transparent; }
     .btn-danger {
-      background: rgba(239, 68, 68, 0.15);
-      color: #fca5a5;
-      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(248, 113, 113, 0.16);
+      color: var(--danger);
+      border-color: rgba(248, 113, 113, 0.35);
     }
 
     .container {
-      max-width: 1200px;
+      width: 100%;
+      max-width: 1240px;
       margin: 0 auto;
       padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
     }
 
-    .nav-tabs {
+    .tabs {
       display: flex;
-      flex-wrap: wrap;
       gap: 8px;
-      margin-bottom: 20px;
+      flex-wrap: wrap;
       border-bottom: 1px solid var(--border);
       padding-bottom: 12px;
     }
 
-    .nav-tab {
-      border: 1px solid var(--border);
-      background: var(--panel);
-      color: var(--muted);
+    .tab-btn {
       padding: 9px 16px;
       border-radius: 10px;
-      font-size: 14px;
-      font-weight: 600;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.9rem;
       cursor: pointer;
     }
 
-    .nav-tab.active {
-      background: var(--accent);
-      color: var(--accent-text);
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.18);
       border-color: var(--accent);
+      color: #e0f2fe;
     }
+
+    .tab-panel { display: none; flex-direction: column; gap: 18px; }
+    .tab-panel.active { display: flex; }
 
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-      gap: 20px;
+      gap: 18px;
     }
 
     .card {
-      background: rgba(17, 24, 39, 0.92);
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 20px;
-    }
-
-    .card h2 {
-      margin: 0 0 14px;
-      font-size: 18px;
-    }
-
-    .field {
-      margin-bottom: 12px;
-    }
-
-    label {
-      display: block;
-      margin-bottom: 6px;
-      font-size: 13px;
-      color: #cbd5e1;
-      font-weight: 500;
-    }
-
-    .row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    .check-group {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
       gap: 14px;
-      padding: 8px 0;
     }
 
-    .check-item {
+    .card h2 { font-size: 1.08rem; font-weight: 700; }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 0.84rem; font-weight: 600; color: #cbd5e1; }
+
+    .field input, .field select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+
+    .check-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.86rem;
+      color: #cbd5e1;
+    }
+
+    .check-row label {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      color: #e2e8f0;
+      gap: 5px;
       cursor: pointer;
     }
 
-    .check-item input {
-      width: auto;
-      margin: 0;
-    }
+    .item-list { display: flex; flex-direction: column; gap: 10px; }
 
-    .list-item {
+    .list-row {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 12px;
-      border-radius: 12px;
-      background: var(--panel-2);
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+    }
+
+    .avatar-preview-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .big-avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      font-weight: 800;
+      overflow: hidden;
       border: 1px solid var(--border);
-      margin-bottom: 10px;
     }
 
-    .muted {
-      color: var(--muted);
-      font-size: 13px;
-    }
+    .big-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-    .toast {
-      margin-top: 12px;
-      font-size: 13px;
-      min-height: 18px;
-    }
-
-    .toast.ok { color: #4ade80; }
-    .toast.err { color: #f87171; }
-    .hidden { display: none !important; }
+    .feedback { min-height: 22px; font-size: 0.88rem; }
+    .feedback.error { color: var(--danger); }
+    .feedback.success { color: var(--accent-2); }
   </style>
 </head>
 <body>
+  <script src="/i18n.js"></script>
+
   <header class="topbar">
-    <div class="brand">
-      <div class="brand-badge">S</div>
-      <span>Salomanje · Lobby</span>
+    <div class="brand-group">
+      <svg width="32" height="32" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="lobGrad" x1="5" y1="5" x2="43" y2="43" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#38bdf8" />
+            <stop offset="55%" stop-color="#2dd4bf" />
+            <stop offset="100%" stop-color="#fbbf24" />
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="40" height="40" rx="12" fill="#0b1326" stroke="url(#lobGrad)" stroke-width="2.2" />
+        <path d="M31.5 15.5C30.2 13.5 27.6 12.5 24.2 12.5C19.6 12.5 16.8 14.7 16.8 17.8C16.8 20.8 19.4 22.2 24.4 23.3C29.6 24.4 32.5 26.2 32.5 29.9C32.5 33.6 29.1 36 24 36C19.6 36 16.3 34.4 14.5 31.6" stroke="url(#lobGrad)" stroke-width="3.2" stroke-linecap="round" />
+      </svg>
+      <span id="lobbyBrandTitle" class="brand-title">Salomanje · Lobby</span>
     </div>
 
-    <div class="user-controls">
+    <div class="topbar-right">
       <div class="user-chip">
-        <span id="headerAvatar" class="avatar-dot">?</span>
-        <span id="headerUserLabel">—</span>
+        <span id="headerAvatar" class="mini-avatar">?</span>
+        <span id="headerUserName">-</span>
       </div>
-      <select id="langSelect" aria-label="Language" onchange="changeLobbyLang(this.value)">
-        <option value="tr">Türkçe</option>
-        <option value="en">English</option>
-        <option value="de">Deutsch</option>
-        <option value="fr">Français</option>
-        <option value="es">Español</option>
-      </select>
-      <button type="button" id="btnRefresh" class="btn" onclick="refreshAllLobbyData()">Yenile</button>
-      <button type="button" id="btnLogout" class="btn btn-danger" onclick="logoutLobby()">Çıkış</button>
+      <div id="langSelectWrap"></div>
+      <button id="refreshAllBtn" type="button" class="btn">Yenile</button>
+      <button id="logoutBtn" type="button" class="btn btn-danger">Çıkış</button>
     </div>
   </header>
 
   <main class="container">
-    <nav class="nav-tabs" role="tablist">
-      <button type="button" class="nav-tab active" data-tab="poker" onclick="switchLobbyTab('poker')" id="tabPoker">Poker Masaları</button>
-      <button type="button" class="nav-tab" data-tab="friends" onclick="switchLobbyTab('friends')" id="tabFriends">Arkadaşlar</button>
-      <button type="button" class="nav-tab" data-tab="groups" onclick="switchLobbyTab('groups')" id="tabGroups">Gruplar</button>
-      <button type="button" class="nav-tab" data-tab="profile" onclick="switchLobbyTab('profile')" id="tabProfile">Profil &amp; Avatar</button>
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="poker">Poker Masaları</button>
+      <button type="button" class="tab-btn" data-tab="friends">Arkadaşlar</button>
+      <button type="button" class="tab-btn" data-tab="groups">Gruplar</button>
+      <button type="button" class="tab-btn" data-tab="profile">Profil & Avatar</button>
     </nav>
 
-    <section id="panel-poker" class="grid-2">
-      <div class="card">
-        <h2 id="createTableTitle">Yeni Poker Masası Aç</h2>
-        <form id="createTableForm" onsubmit="createPokerTable(event)">
+    <div id="lobbyFeedback" class="feedback" role="status"></div>
+
+    <!-- POKER -->
+    <section id="tab-poker" class="tab-panel active">
+      <div class="grid-2">
+        <form id="createTableForm" class="card">
+          <h2 id="createTableTitle">Yeni Poker Masası Aç</h2>
+
           <div class="field">
-            <label for="tableName" id="lblTableName">Masa Adı</label>
-            <input id="tableName" type="text" maxlength="60" placeholder="Örn: Akşam Masası" />
+            <label id="tableTitleLabel" for="tableTitleInput">Masa Adı</label>
+            <input id="tableTitleInput" type="text" placeholder="Örn: Akşam Masası" />
           </div>
 
-          <div class="row-2">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
             <div class="field">
-              <label for="gameVariant" id="lblVariant">Oyun Türü</label>
-              <select id="gameVariant" onchange="toggleVariantOptions()">
+              <label id="gameTypeLabel" for="gameTypeSelect">Oyun Türü</label>
+              <select id="gameTypeSelect">
                 <option value="texas">Texas Hold'em</option>
-                <option value="zpoker_open">zPoker (Sonraki El AÇIK)</option>
-                <option value="zpoker_6_closed">zPoker 6-Kart (Sonraki El KAPALI)</option>
+                <option value="zpoker">zPoker</option>
               </select>
             </div>
             <div class="field">
-              <label for="maxSeats" id="lblSeats">Koltuk Sayısı</label>
-              <select id="maxSeats">
+              <label id="maxSeatsLabel" for="maxSeatsSelect">Koltuk Sayısı</label>
+              <select id="maxSeatsSelect">
                 <option value="2">2</option>
+                <option value="3">3</option>
                 <option value="4">4</option>
+                <option value="5">5</option>
                 <option value="6" selected>6</option>
-                <option value="8">8</option>
-                <option value="9">9</option>
+                <option value="7">7</option>
               </select>
             </div>
           </div>
 
           <div class="field">
-            <label for="startingChips" id="lblChips">Başlangıç Çipi</label>
-            <input id="startingChips" type="number" min="100" step="50" value="1000" />
+            <label id="startChipsLabel" for="startingChipsInput">Başlangıç Çipi</label>
+            <input id="startingChipsInput" type="number" min="100" max="1000000" step="50" value="1000" />
           </div>
 
           <div class="field">
-            <label id="lblExcludeRanks">Deste Ayarı (Çıkarılacak Kartlar)</label>
-            <div class="check-group">
-              <label class="check-item"><input type="checkbox" name="excludeRank" value="2" /> 2</label>
-              <label class="check-item"><input type="checkbox" name="excludeRank" value="3" /> 3</label>
-              <label class="check-item"><input type="checkbox" name="excludeRank" value="4" /> 4</label>
-              <label class="check-item"><input type="checkbox" name="excludeRank" value="5" /> 5</label>
+            <label id="deckConfigLabel">Deste Ayarı</label>
+            <div class="check-row">
+              <label><input type="checkbox" id="allow2" checked /> 2</label>
+              <label><input type="checkbox" id="allow3" checked /> 3</label>
+              <label><input type="checkbox" id="allow4" checked /> 4</label>
+              <label><input type="checkbox" id="allow5" checked /> 5</label>
             </div>
           </div>
 
           <div class="field">
-            <label for="inviteTargets" id="lblInvites">Davet Edilecekler (Nickname veya E-posta)</label>
-            <input id="inviteTargets" type="text" placeholder="nickname veya ornek@mail.com" />
+            <label id="inviteDirectLabel" for="inviteIdentifiersInput">Davet Edilecekler (Nickname veya E-posta)</label>
+            <input id="inviteIdentifiersInput" type="text" placeholder="nickname veya ornek@mail.com" />
           </div>
 
-          <button type="submit" id="btnCreateTable" class="btn btn-success" style="width:100%;padding:11px;">Masa Aç</button>
-          <div id="pokerMsg" class="toast"></div>
+          <button id="createTableBtn" type="submit" class="btn btn-start">Masa Aç</button>
         </form>
-      </div>
 
-      <div class="card">
-        <h2 id="invitesTitle">Masa Davetleri</h2>
-        <div id="invitesList" class="muted">Bekleyen davet yok.</div>
+        <div class="card">
+          <h2 id="tableInvitesTitle">Masa Davetleri</h2>
+          <div id="tableInvitesList" class="item-list"></div>
 
-        <h2 id="activeTablesTitle" style="margin-top:22px;">Aktif Masalarım</h2>
-        <div id="activeTablesList" class="muted">Aktif masa bulunmuyor.</div>
+          <h2 id="activeTablesTitle" style="margin-top:8px;">Aktif Masalarım</h2>
+          <div id="activeTablesList" class="item-list"></div>
+        </div>
       </div>
     </section>
 
-    <section id="panel-friends" class="grid-2 hidden">
-      <div class="card">
-        <h2 id="addFriendTitle">Arkadaş Ekle</h2>
-        <form onsubmit="addFriend(event)">
+    <!-- FRIENDS -->
+    <section id="tab-friends" class="tab-panel">
+      <div class="grid-2">
+        <form id="friendRequestForm" class="card">
+          <h2 id="addFriendTitle">Arkadaş Ekle</h2>
           <div class="field">
-            <label for="friendQuery" id="lblFriendQuery">E-posta veya Kullanıcı Adı</label>
-            <input id="friendQuery" type="text" required placeholder="arkadas@mail.com veya nickname" />
+            <label id="friendTargetLabel" for="friendTargetInput">Nickname veya E-posta</label>
+            <input id="friendTargetInput" type="text" placeholder="nickname veya ornek@mail.com" required />
           </div>
-          <button type="submit" id="btnAddFriend" class="btn btn-primary">Arkadaş Ekle</button>
-          <div id="friendsMsg" class="toast"></div>
+          <button id="sendFriendReqBtn" type="submit" class="btn btn-primary">İstek Gönder</button>
         </form>
+
+        <div class="card">
+          <h2 id="incomingReqTitle">Gelen İstekler</h2>
+          <div id="incomingFriendsList" class="item-list"></div>
+        </div>
       </div>
+
       <div class="card">
-        <h2 id="friendsListTitle">Arkadaş Listem</h2>
-        <div id="friendsList" class="muted">Henüz arkadaş eklenmemiş.</div>
+        <h2 id="myFriendsTitle">Arkadaşlarım</h2>
+        <div id="friendsList" class="item-list"></div>
       </div>
     </section>
 
-    <section id="panel-groups" class="grid-2 hidden">
-      <div class="card">
-        <h2 id="createGroupTitle">Yeni Grup Oluştur</h2>
-        <form onsubmit="createGroup(event)">
+    <!-- GROUPS -->
+    <section id="tab-groups" class="tab-panel">
+      <div class="grid-2">
+        <form id="createGroupForm" class="card">
+          <h2 id="createGroupTitle">Yeni Grup Oluştur</h2>
           <div class="field">
-            <label for="groupName" id="lblGroupName">Grup Adı</label>
-            <input id="groupName" type="text" required maxlength="60" placeholder="Örn: Hafta Sonu Masası" />
+            <label id="groupNameLabel" for="groupNameInput">Grup Adı</label>
+            <input id="groupNameInput" type="text" placeholder="Örn: Hafta Sonu Ekibi" required />
           </div>
-          <div class="field">
-            <label for="groupMembers" id="lblGroupMembers">Üyeler (Virgülle Ayır)</label>
-            <input id="groupMembers" type="text" placeholder="ornek1@mail.com, Oyuncu2" />
-          </div>
-          <button type="submit" id="btnCreateGroup" class="btn btn-primary">Grup Oluştur</button>
-          <div id="groupsMsg" class="toast"></div>
+          <button id="createGroupBtn" type="submit" class="btn btn-primary">Grup Oluştur</button>
         </form>
+
+        <div class="card">
+          <h2 id="groupInvitesTitle">Grup Davetleri</h2>
+          <div id="groupInvitesList" class="item-list"></div>
+        </div>
       </div>
+
       <div class="card">
-        <h2 id="groupsListTitle">Gruplarım</h2>
-        <div id="groupsList" class="muted">Henüz grup bulunmuyor.</div>
+        <h2 id="myGroupsTitle">Gruplarım</h2>
+        <div id="groupsList" class="item-list"></div>
       </div>
     </section>
 
-    <section id="panel-profile" class="card hidden" style="max-width:560px;">
-      <h2 id="profileTitle">Profil &amp; Avatar</h2>
-      <form onsubmit="saveProfile(event)">
-        <div class="field">
-          <label for="profileEmail">E-posta</label>
-          <input id="profileEmail" type="email" disabled />
+    <!-- PROFILE -->
+    <section id="tab-profile" class="tab-panel">
+      <div class="grid-2">
+        <form id="profileForm" class="card">
+          <h2 id="profileSettingsTitle">Profil Ayarları</h2>
+
+          <div class="field">
+            <label id="profileNicknameLabel" for="nicknameInput">Nickname</label>
+            <input id="nicknameInput" type="text" maxlength="32" placeholder="-" />
+          </div>
+
+          <div class="field">
+            <label id="currentPwLabel" for="currentPasswordInput">Mevcut Şifre</label>
+            <input id="currentPasswordInput" type="password" autocomplete="current-password" />
+          </div>
+
+          <div class="field">
+            <label id="newPwLabel" for="newPasswordInput">Yeni Şifre</label>
+            <input id="newPasswordInput" type="password" autocomplete="new-password" />
+          </div>
+
+          <button id="saveProfileBtn" type="submit" class="btn btn-primary">Bilgileri Kaydet</button>
+        </form>
+
+        <div class="card">
+          <h2 id="avatarTitle">Avatar</h2>
+          <div class="avatar-preview-row">
+            <div id="bigAvatarPreview" class="big-avatar">?</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <input id="avatarFileInput" type="file" accept="image/webp,image/jpeg,image/png" />
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="uploadAvatarBtn" type="button" class="btn btn-start btn-sm">Avatar Yükle</button>
+                <button id="removeAvatarBtn" type="button" class="btn btn-danger btn-sm">Avatarı Kaldır</button>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="field">
-          <label for="profileNickname" id="lblProfileNick">Kullanıcı Adı</label>
-          <input id="profileNickname" type="text" maxlength="32" />
-        </div>
-        <div class="field">
-          <label for="profileAvatarUrl" id="lblAvatarUrl">Avatar URL veya Veri</label>
-          <input id="profileAvatarUrl" type="text" placeholder="https://... veya data:image/..." />
-        </div>
-        <button type="submit" id="btnSaveProfile" class="btn btn-primary">Kaydet</button>
-        <div id="profileMsg" class="toast"></div>
-      </form>
+      </div>
     </section>
   </main>
 
   <script>
-    const LOBBY_I18N = {
+    const LOBBY_DICT = {
       tr: {
+        pageTitle: "Salomanje · Lobby",
+        brandTitle: "Salomanje · Lobby",
         refresh: "Yenile",
         logout: "Çıkış",
         tabPoker: "Poker Masaları",
@@ -444,15 +458,53 @@
         tabGroups: "Gruplar",
         tabProfile: "Profil & Avatar",
         createTableTitle: "Yeni Poker Masası Aç",
-        invitesTitle: "Masa Davetleri",
+        tableTitleLabel: "Masa Adı",
+        tableTitlePh: "Örn: Akşam Masası",
+        gameTypeLabel: "Oyun Türü",
+        maxSeatsLabel: "Koltuk Sayısı",
+        startChipsLabel: "Başlangıç Çipi",
+        deckConfigLabel: "Deste Ayarı",
+        inviteDirectLabel: "Davet Edilecekler (Nickname veya E-posta)",
+        inviteDirectPh: "nickname veya ornek@mail.com",
+        createTableBtn: "Masa Aç",
+        tableInvitesTitle: "Masa Davetleri",
         activeTablesTitle: "Aktif Masalarım",
         noInvites: "Bekleyen davet yok.",
         noTables: "Aktif masa bulunmuyor.",
-        tableCreated: "Masa oluşturuldu.",
-        actionFailed: "İşlem başarısız oldu.",
-        profileSaved: "Profil güncellendi.",
+        accept: "Kabul Et",
+        decline: "Reddet",
+        enterTable: "Masaya Gir",
+        seatsInfo: "{accepted}/{max} koltuk · {chips} çip",
+        addFriendTitle: "Arkadaş Ekle",
+        friendTargetLabel: "Nickname veya E-posta",
+        sendFriendReqBtn: "İstek Gönder",
+        incomingReqTitle: "Gelen İstekler",
+        myFriendsTitle: "Arkadaşlarım",
+        noFriends: "Henüz arkadaş eklenmemiş.",
+        removeFriend: "Çıkar",
+        createGroupTitle: "Yeni Grup Oluştur",
+        groupNameLabel: "Grup Adı",
+        groupNamePh: "Örn: Hafta Sonu Ekibi",
+        createGroupBtn: "Grup Oluştur",
+        groupInvitesTitle: "Grup Davetleri",
+        myGroupsTitle: "Gruplarım",
+        noGroups: "Henüz bir gruba dahil değilsin.",
+        inviteToGroupPh: "Davet: nickname veya e-posta",
+        inviteBtn: "Davet Et",
+        profileSettingsTitle: "Profil Ayarları",
+        profileNicknameLabel: "Nickname (boş bırakılırsa e-posta görünür)",
+        currentPwLabel: "Mevcut Şifre",
+        newPwLabel: "Yeni Şifre (en az 4 karakter)",
+        saveProfileBtn: "Bilgileri Kaydet",
+        avatarTitle: "Avatar",
+        uploadAvatarBtn: "Avatar Yükle",
+        removeAvatarBtn: "Avatarı Kaldır",
+        selectImageFirst: "Önce bir görsel dosyası seçin.",
+        errNetwork: "Sunucuya bağlanılamadı.",
       },
       en: {
+        pageTitle: "Salomanje · Lobby",
+        brandTitle: "Salomanje · Lobby",
         refresh: "Refresh",
         logout: "Logout",
         tabPoker: "Poker Tables",
@@ -460,415 +512,825 @@
         tabGroups: "Groups",
         tabProfile: "Profile & Avatar",
         createTableTitle: "Create New Poker Table",
-        invitesTitle: "Table Invites",
+        tableTitleLabel: "Table Name",
+        tableTitlePh: "e.g. Evening Table",
+        gameTypeLabel: "Game Type",
+        maxSeatsLabel: "Seats",
+        startChipsLabel: "Starting Chips",
+        deckConfigLabel: "Deck Settings",
+        inviteDirectLabel: "Invite Players (Nickname or Email)",
+        inviteDirectPh: "nickname or name@domain.com",
+        createTableBtn: "Create Table",
+        tableInvitesTitle: "Table Invites",
         activeTablesTitle: "My Active Tables",
         noInvites: "No pending invites.",
         noTables: "No active tables.",
-        tableCreated: "Table created.",
-        actionFailed: "Action failed.",
-        profileSaved: "Profile updated.",
+        accept: "Accept",
+        decline: "Decline",
+        enterTable: "Enter Table",
+        seatsInfo: "{accepted}/{max} seats · {chips} chips",
+        addFriendTitle: "Add Friend",
+        friendTargetLabel: "Nickname or Email",
+        sendFriendReqBtn: "Send Request",
+        incomingReqTitle: "Incoming Requests",
+        myFriendsTitle: "My Friends",
+        noFriends: "No friends added yet.",
+        removeFriend: "Remove",
+        createGroupTitle: "Create Group",
+        groupNameLabel: "Group Name",
+        groupNamePh: "e.g. Weekend Crew",
+        createGroupBtn: "Create Group",
+        groupInvitesTitle: "Group Invites",
+        myGroupsTitle: "My Groups",
+        noGroups: "You are not in any group yet.",
+        inviteToGroupPh: "Invite: nickname or email",
+        inviteBtn: "Invite",
+        profileSettingsTitle: "Profile Settings",
+        profileNicknameLabel: "Nickname (email is shown if left empty)",
+        currentPwLabel: "Current Password",
+        newPwLabel: "New Password (at least 4 chars)",
+        saveProfileBtn: "Save Details",
+        avatarTitle: "Avatar",
+        uploadAvatarBtn: "Upload Avatar",
+        removeAvatarBtn: "Remove Avatar",
+        selectImageFirst: "Please select an image file first.",
+        errNetwork: "Could not connect to server.",
       },
       de: {
+        pageTitle: "Salomanje · Lobby",
+        brandTitle: "Salomanje · Lobby",
         refresh: "Aktualisieren",
         logout: "Abmelden",
-        tabPoker: "Poker-Tische",
+        tabPoker: "Pokertische",
         tabFriends: "Freunde",
         tabGroups: "Gruppen",
         tabProfile: "Profil & Avatar",
-        createTableTitle: "Neuen Poker-Tisch öffnen",
-        invitesTitle: "Tischeinladungen",
+        createTableTitle: "Neuen Pokertisch eröffnen",
+        tableTitleLabel: "Tischname",
+        tableTitlePh: "z. B. Abendrunde",
+        gameTypeLabel: "Spielvariante",
+        maxSeatsLabel: "Plätze",
+        startChipsLabel: "Startchips",
+        deckConfigLabel: "Deck-Einstellung",
+        inviteDirectLabel: "Spieler einladen (Nickname oder E-Mail)",
+        inviteDirectPh: "nickname oder name@domain.de",
+        createTableBtn: "Tisch öffnen",
+        tableInvitesTitle: "Tischeinladungen",
         activeTablesTitle: "Meine aktiven Tische",
         noInvites: "Keine offenen Einladungen.",
         noTables: "Keine aktiven Tische.",
-        tableCreated: "Tisch erstellt.",
-        actionFailed: "Aktion fehlgeschlagen.",
-        profileSaved: "Profil gespeichert.",
+        accept: "Annehmen",
+        decline: "Ablehnen",
+        enterTable: "Tisch betreten",
+        seatsInfo: "{accepted}/{max} Plätze · {chips} Chips",
+        addFriendTitle: "Freund hinzufügen",
+        friendTargetLabel: "Nickname oder E-Mail",
+        sendFriendReqBtn: "Anfrage senden",
+        incomingReqTitle: "Eingehende Anfragen",
+        myFriendsTitle: "Meine Freunde",
+        noFriends: "Noch keine Freunde vorhanden.",
+        removeFriend: "Entfernen",
+        createGroupTitle: "Gruppe erstellen",
+        groupNameLabel: "Gruppenname",
+        groupNamePh: "z. B. Wochenend-Runde",
+        createGroupBtn: "Gruppe erstellen",
+        groupInvitesTitle: "Gruppeneinladungen",
+        myGroupsTitle: "Meine Gruppen",
+        noGroups: "Du bist noch in keiner Gruppe.",
+        inviteToGroupPh: "Einladen: Nickname oder E-Mail",
+        inviteBtn: "Einladen",
+        profileSettingsTitle: "Profileinstellungen",
+        profileNicknameLabel: "Nickname (leer = E-Mail wird angezeigt)",
+        currentPwLabel: "Aktuelles Passwort",
+        newPwLabel: "Neues Passwort (mind. 4 Zeichen)",
+        saveProfileBtn: "Speichern",
+        avatarTitle: "Avatar",
+        uploadAvatarBtn: "Avatar hochladen",
+        removeAvatarBtn: "Avatar entfernen",
+        selectImageFirst: "Bitte zuerst eine Bilddatei auswählen.",
+        errNetwork: "Verbindung zum Server fehlgeschlagen.",
+      },
+      it: {
+        pageTitle: "Salomanje · Lobby",
+        brandTitle: "Salomanje · Lobby",
+        refresh: "Aggiorna",
+        logout: "Esci",
+        tabPoker: "Tavoli Poker",
+        tabFriends: "Amici",
+        tabGroups: "Gruppi",
+        tabProfile: "Profilo & Avatar",
+        createTableTitle: "Apri nuovo tavolo poker",
+        tableTitleLabel: "Nome tavolo",
+        tableTitlePh: "Es. Tavolo Serale",
+        gameTypeLabel: "Modalità",
+        maxSeatsLabel: "Posti",
+        startChipsLabel: "Fiche iniziali",
+        deckConfigLabel: "Impostazioni mazzo",
+        inviteDirectLabel: "Invita giocatori (Nickname o Email)",
+        inviteDirectPh: "nickname o nome@dominio.it",
+        createTableBtn: "Apri tavolo",
+        tableInvitesTitle: "Inviti ai tavoli",
+        activeTablesTitle: "I miei tavoli attivi",
+        noInvites: "Nessun invito in sospeso.",
+        noTables: "Nessun tavolo attivo.",
+        accept: "Accetta",
+        decline: "Rifiuta",
+        enterTable: "Entra al tavolo",
+        seatsInfo: "{accepted}/{max} posti · {chips} fiche",
+        addFriendTitle: "Aggiungi amico",
+        friendTargetLabel: "Nickname o Email",
+        sendFriendReqBtn: "Invia richiesta",
+        incomingReqTitle: "Richieste ricevute",
+        myFriendsTitle: "I miei amici",
+        noFriends: "Nessun amico aggiunto.",
+        removeFriend: "Rimuovi",
+        createGroupTitle: "Crea gruppo",
+        groupNameLabel: "Nome gruppo",
+        groupNamePh: "Es. Gruppo Weekend",
+        createGroupBtn: "Crea gruppo",
+        groupInvitesTitle: "Inviti ai gruppi",
+        myGroupsTitle: "I miei gruppi",
+        noGroups: "Non fai ancora parte di alcun gruppo.",
+        inviteToGroupPh: "Invita: nickname o email",
+        inviteBtn: "Invita",
+        profileSettingsTitle: "Impostazioni profilo",
+        profileNicknameLabel: "Nickname (se vuoto viene mostrata l'email)",
+        currentPwLabel: "Password attuale",
+        newPwLabel: "Nuova password (min. 4 caratteri)",
+        saveProfileBtn: "Salva impostazioni",
+        avatarTitle: "Avatar",
+        uploadAvatarBtn: "Carica avatar",
+        removeAvatarBtn: "Rimuovi avatar",
+        selectImageFirst: "Seleziona prima un file immagine.",
+        errNetwork: "Impossibile connettersi al server.",
+      },
+      pt: {
+        pageTitle: "Salomanje · Lobby",
+        brandTitle: "Salomanje · Lobby",
+        refresh: "Atualizar",
+        logout: "Sair",
+        tabPoker: "Mesas de Poker",
+        tabFriends: "Amigos",
+        tabGroups: "Grupos",
+        tabProfile: "Perfil & Avatar",
+        createTableTitle: "Abrir nova mesa de poker",
+        tableTitleLabel: "Nome da mesa",
+        tableTitlePh: "Ex.: Mesa da Noite",
+        gameTypeLabel: "Tipo de jogo",
+        maxSeatsLabel: "Lugares",
+        startChipsLabel: "Fichas iniciais",
+        deckConfigLabel: "Configuração do baralho",
+        inviteDirectLabel: "Convidar jogadores (Nickname ou E-mail)",
+        inviteDirectPh: "nickname ou nome@dominio.com",
+        createTableBtn: "Abrir mesa",
+        tableInvitesTitle: "Convites de mesa",
+        activeTablesTitle: "Minhas mesas ativas",
+        noInvites: "Nenhum convite pendente.",
+        noTables: "Nenhuma mesa ativa.",
+        accept: "Aceitar",
+        decline: "Recusar",
+        enterTable: "Entrar na mesa",
+        seatsInfo: "{accepted}/{max} lugares · {chips} fichas",
+        addFriendTitle: "Adicionar amigo",
+        friendTargetLabel: "Nickname ou E-mail",
+        sendFriendReqBtn: "Enviar pedido",
+        incomingReqTitle: "Pedidos recebidos",
+        myFriendsTitle: "Meus amigos",
+        noFriends: "Nenhum amigo adicionado ainda.",
+        removeFriend: "Remover",
+        createGroupTitle: "Criar grupo",
+        groupNameLabel: "Nome do grupo",
+        groupNamePh: "Ex.: Turma do Fim de Semana",
+        createGroupBtn: "Criar grupo",
+        groupInvitesTitle: "Convites de grupo",
+        myGroupsTitle: "Meus grupos",
+        noGroups: "Você ainda não está em nenhum grupo.",
+        inviteToGroupPh: "Convidar: nickname ou e-mail",
+        inviteBtn: "Convidar",
+        profileSettingsTitle: "Configurações do perfil",
+        profileNicknameLabel: "Nickname (se vazio, exibe o e-mail)",
+        currentPwLabel: "Senha atual",
+        newPwLabel: "Nova senha (mín. 4 caracteres)",
+        saveProfileBtn: "Salvar dados",
+        avatarTitle: "Avatar",
+        uploadAvatarBtn: "Enviar avatar",
+        removeAvatarBtn: "Remover avatar",
+        selectImageFirst: "Selecione um arquivo de imagem primeiro.",
+        errNetwork: "Não foi possível conectar ao servidor.",
       },
       fr: {
+        pageTitle: "Salomanje · Lobby",
+        brandTitle: "Salomanje · Lobby",
         refresh: "Actualiser",
         logout: "Déconnexion",
-        tabPoker: "Tables de poker",
+        tabPoker: "Tables de Poker",
         tabFriends: "Amis",
         tabGroups: "Groupes",
         tabProfile: "Profil & Avatar",
-        createTableTitle: "Créer une table de poker",
-        invitesTitle: "Invitations de table",
+        createTableTitle: "Ouvrir une nouvelle table",
+        tableTitleLabel: "Nom de la table",
+        tableTitlePh: "Ex. : Table du soir",
+        gameTypeLabel: "Type de jeu",
+        maxSeatsLabel: "Places",
+        startChipsLabel: "Jetons de départ",
+        deckConfigLabel: "Réglage du paquet",
+        inviteDirectLabel: "Inviter des joueurs (Nickname ou E-mail)",
+        inviteDirectPh: "nickname ou nom@domaine.fr",
+        createTableBtn: "Ouvrir la table",
+        tableInvitesTitle: "Invitations aux tables",
         activeTablesTitle: "Mes tables actives",
         noInvites: "Aucune invitation en attente.",
         noTables: "Aucune table active.",
-        tableCreated: "Table créée.",
-        actionFailed: "L'opération a échoué.",
-        profileSaved: "Profil mis à jour.",
-      },
-      es: {
-        refresh: "Actualizar",
-        logout: "Cerrar sesión",
-        tabPoker: "Mesas de póker",
-        tabFriends: "Amigos",
-        tabGroups: "Grupos",
-        tabProfile: "Perfil y Avatar",
-        createTableTitle: "Crear nueva mesa de póker",
-        invitesTitle: "Invitaciones a mesas",
-        activeTablesTitle: "Mis mesas activas",
-        noInvites: "No hay invitaciones pendientes.",
-        noTables: "No hay mesas activas.",
-        tableCreated: "Mesa creada.",
-        actionFailed: "La acción falló.",
-        profileSaved: "Perfil actualizado.",
+        accept: "Accepter",
+        decline: "Refuser",
+        enterTable: "Rejoindre la table",
+        seatsInfo: "{accepted}/{max} places · {chips} jetons",
+        addFriendTitle: "Ajouter un ami",
+        friendTargetLabel: "Nickname ou E-mail",
+        sendFriendReqBtn: "Envoyer la demande",
+        incomingReqTitle: "Demandes reçues",
+        myFriendsTitle: "Mes amis",
+        noFriends: "Aucun ami ajouté pour le moment.",
+        removeFriend: "Retirer",
+        createGroupTitle: "Créer un groupe",
+        groupNameLabel: "Nom du groupe",
+        groupNamePh: "Ex. : Équipe du week-end",
+        createGroupBtn: "Créer le groupe",
+        groupInvitesTitle: "Invitations aux groupes",
+        myGroupsTitle: "Mes groupes",
+        noGroups: "Vous ne faites partie d'aucun groupe.",
+        inviteToGroupPh: "Inviter : nickname ou e-mail",
+        inviteBtn: "Inviter",
+        profileSettingsTitle: "Paramètres du profil",
+        profileNicknameLabel: "Nickname (l'e-mail s'affiche s'il est vide)",
+        currentPwLabel: "Mot de passe actuel",
+        newPwLabel: "Nouveau mot de passe (4 caractères min.)",
+        saveProfileBtn: "Enregistrer",
+        avatarTitle: "Avatar",
+        uploadAvatarBtn: "Importer l'avatar",
+        removeAvatarBtn: "Supprimer l'avatar",
+        selectImageFirst: "Veuillez d'abord choisir une image.",
+        errNetwork: "Impossible de se connecter au serveur.",
       },
     };
 
-    function getSessionUser() {
-      try {
-        const raw = sessionStorage.getItem("projem_user");
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (!parsed || !parsed.email) return null;
-        return parsed;
-      } catch {
-        return null;
-      }
+    function tl(key, params = {}) {
+      const lang = window.SalomanjeI18N ? window.SalomanjeI18N.getLang() : "tr";
+      const raw = (LOBBY_DICT[lang] && LOBBY_DICT[lang][key]) || LOBBY_DICT.tr[key] || key;
+      return Object.keys(params).reduce((acc, k) => acc.replaceAll(`{${k}}`, String(params[k])), raw);
     }
 
-    const currentUser = getSessionUser();
-    if (!currentUser) {
-      window.location.replace("/index.html");
+    const rawUser = sessionStorage.getItem("projem_user");
+    if (!rawUser) window.location.replace("/index.html");
+
+    let currentUser = rawUser ? JSON.parse(rawUser) : null;
+    const myEmail = currentUser?.email || "";
+
+    function publicName(obj) {
+      const nick = String(obj?.nickname || "").trim();
+      if (nick) return nick;
+      return String(obj?.display_name || obj?.email || "-").trim();
     }
 
-    let currentLang = (
-      localStorage.getItem("lang") ||
-      localStorage.getItem("salomanje_lang") ||
-      currentUser?.lang ||
-      "tr"
-    ).toLowerCase().slice(0, 2);
-
-    if (!LOBBY_I18N[currentLang]) currentLang = "tr";
-
-    function tLobby(key) {
-      return (LOBBY_I18N[currentLang] && LOBBY_I18N[currentLang][key]) || LOBBY_I18N.tr[key] || key;
-    }
-
-    function applyLobbyLang() {
-      document.documentElement.lang = currentLang;
-      document.getElementById("langSelect").value = currentLang;
-      document.getElementById("btnRefresh").textContent = tLobby("refresh");
-      document.getElementById("btnLogout").textContent = tLobby("logout");
-      document.getElementById("tabPoker").textContent = tLobby("tabPoker");
-      document.getElementById("tabFriends").textContent = tLobby("tabFriends");
-      document.getElementById("tabGroups").textContent = tLobby("tabGroups");
-      document.getElementById("tabProfile").textContent = tLobby("tabProfile");
-      document.getElementById("createTableTitle").textContent = tLobby("createTableTitle");
-      document.getElementById("invitesTitle").textContent = tLobby("invitesTitle");
-      document.getElementById("activeTablesTitle").textContent = tLobby("activeTablesTitle");
-    }
-
-    function changeLobbyLang(lang) {
-      currentLang = LOBBY_I18N[lang] ? lang : "tr";
-      localStorage.setItem("lang", currentLang);
-      localStorage.setItem("salomanje_lang", currentLang);
-      applyLobbyLang();
-      refreshAllLobbyData();
-    }
-
-    function renderUserHeader(user) {
-      const label = user.nickname ? `${user.nickname} (${user.email})` : user.email;
-      document.getElementById("headerUserLabel").textContent = label;
-      document.getElementById("profileEmail").value = user.email || "";
-      document.getElementById("profileNickname").value = user.nickname || "";
-      document.getElementById("profileAvatarUrl").value = user.avatar || user.avatar_url || "";
-
-      const avatarEl = document.getElementById("headerAvatar");
-      const avatarSrc = user.avatar || user.avatar_url || "";
-      if (avatarSrc) {
-        avatarEl.innerHTML = `<img src="${escapeAttr(avatarSrc)}" alt="avatar" />`;
-      } else {
-        avatarEl.textContent = (user.nickname || user.email || "?").slice(0, 1).toUpperCase();
-      }
-    }
-
-    function escapeHtml(val) {
-      return String(val ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function escapeAttr(val) {
-      return String(val ?? "").replace(/"/g, "&quot;");
-    }
-
-    function setToast(id, message, ok = false) {
-      const el = document.getElementById(id);
+    function paintAvatar(el, userObj) {
       if (!el) return;
-      el.textContent = message || "";
-      el.className = `toast ${message ? (ok ? "ok" : "err") : ""}`;
-    }
-
-    function switchLobbyTab(tabName) {
-      document.querySelectorAll(".nav-tab").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.tab === tabName);
-      });
-      ["poker", "friends", "groups", "profile"].forEach((name) => {
-        const panel = document.getElementById(`panel-${name}`);
-        if (panel) panel.classList.toggle("hidden", name !== tabName);
-      });
-    }
-
-    function toggleVariantOptions() {
-      const variant = document.getElementById("gameVariant").value;
-      const seatsSelect = document.getElementById("maxSeats");
-      if (variant === "zpoker_6_closed") {
-        seatsSelect.value = "6";
-      }
-    }
-
-    async function apiRequest(path, options = {}) {
-      const headers = Object.assign(
-        {
-          "Content-Type": "application/json",
-          "x-lang": currentLang,
-        },
-        options.headers || {}
-      );
-      const res = await fetch(path, Object.assign({}, options, { headers }));
-      const data = await res.json().catch(() => ({}));
-      return { res, data };
-    }
-
-    async function loadProfile() {
-      if (!currentUser?.email) return;
-      const q = encodeURIComponent(currentUser.email);
-      const { res, data } = await apiRequest(`/api/profile?email=${q}`);
-      if (res.ok && data.user) {
-        const merged = Object.assign({}, currentUser, data.user);
-        sessionStorage.setItem("projem_user", JSON.stringify(merged));
-        localStorage.setItem("salomanje_user", JSON.stringify(merged));
-        renderUserHeader(merged);
-      }
-    }
-
-    async function saveProfile(e) {
-      e.preventDefault();
-      const nickname = document.getElementById("profileNickname").value.trim();
-      const avatar = document.getElementById("profileAvatarUrl").value.trim();
-      const { res, data } = await apiRequest("/api/profile", {
-        method: "PUT",
-        body: JSON.stringify({
-          email: currentUser.email,
-          nickname: nickname || undefined,
-          avatar: avatar || "",
-          lang: currentLang,
-        }),
-      });
-      if (!res.ok || data.ok === false) {
-        setToast("profileMsg", data.message || tLobby("actionFailed"), false);
-        return;
-      }
-      const updated = Object.assign({}, currentUser, data.user || { nickname, avatar });
-      sessionStorage.setItem("projem_user", JSON.stringify(updated));
-      localStorage.setItem("salomanje_user", JSON.stringify(updated));
-      renderUserHeader(updated);
-      setToast("profileMsg", data.message || tLobby("profileSaved"), true);
-    }
-
-    async function loadPokerData() {
-      if (!currentUser?.email) return;
-      const q = encodeURIComponent(currentUser.email);
-      const { res, data } = await apiRequest(`/api/poker?email=${q}`);
-      const invitesEl = document.getElementById("invitesList");
-      const tablesEl = document.getElementById("activeTablesList");
-
-      if (!res.ok) {
-        invitesEl.innerHTML = `<div class="muted">${tLobby("noInvites")}</div>`;
-        tablesEl.innerHTML = `<div class="muted">${tLobby("noTables")}</div>`;
-        return;
-      }
-
-      const invites = Array.isArray(data.invites) ? data.invites : [];
-      const tables = Array.isArray(data.tables) ? data.tables : [];
-
-      if (!invites.length) {
-        invitesEl.innerHTML = `<div class="muted">${tLobby("noInvites")}</div>`;
+      el.innerHTML = "";
+      const ch = publicName(userObj).charAt(0).toUpperCase() || "?";
+      if (userObj?.has_avatar && userObj?.id) {
+        const img = document.createElement("img");
+        img.src = `/api/users/${userObj.id}/avatar?t=${Date.now()}`;
+        img.alt = ch;
+        img.onerror = () => {
+          img.remove();
+          el.textContent = ch;
+        };
+        el.appendChild(img);
       } else {
-        invitesEl.innerHTML = invites
-          .map(
-            (inv) => `
-          <div class="list-item">
-            <div>
-              <strong>${escapeHtml(inv.table_name || inv.name || "Masa")}</strong>
-              <div class="muted">${escapeHtml(inv.from_email || inv.inviter || "")}</div>
-            </div>
-            <button type="button" class="btn btn-success" onclick="joinPokerTable('${escapeAttr(inv.table_id || inv.id || "")}')">Katıl</button>
-          </div>`
-          )
-          .join("");
-      }
-
-      if (!tables.length) {
-        tablesEl.innerHTML = `<div class="muted">${tLobby("noTables")}</div>`;
-      } else {
-        tablesEl.innerHTML = tables
-          .map(
-            (tbl) => `
-          <div class="list-item">
-            <div>
-              <strong>${escapeHtml(tbl.name || "Masa")}</strong>
-              <div class="muted">${escapeHtml(tbl.variant || "texas")} · ${escapeHtml(tbl.max_seats || 6)} koltuk</div>
-            </div>
-            <button type="button" class="btn btn-primary" onclick="joinPokerTable('${escapeAttr(tbl.id || "")}')">Aç</button>
-          </div>`
-          )
-          .join("");
+        el.textContent = ch;
       }
     }
+    <!-- DÜZELTILEN KOD (avatar endpoint'i düzeltildi) -->
+    <img 
+      src="/api/avatar/${userObj.id}?t=${Date.now()}" 
+      alt="Avatar" 
+      onerror="el.textContent = 'Yüklenemedi';" 
+      style="max-width: 40px; height: auto;"
+    />
 
-    async function createPokerTable(e) {
-      e.preventDefault();
-      const name = document.getElementById("tableName").value.trim() || "Salomanje Masası";
-      const variant = document.getElementById("gameVariant").value;
-      const max_seats = Number(document.getElementById("maxSeats").value) || 6;
-      const starting_chips = Number(document.getElementById("startingChips").value) || 1000;
-      const excluded_ranks = Array.from(document.querySelectorAll('input[name="excludeRank"]:checked')).map((el) =>
-        Number(el.value)
-      );
-      const invites = document
-        .getElementById("inviteTargets")
-        .value.split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
+    const feedbackEl = document.getElementById("lobbyFeedback");
+    function setFeedback(msg, type = "") {
+      feedbackEl.textContent = msg || "";
+      feedbackEl.className = type ? `feedback ${type}` : "feedback";
+    }
 
-      const { res, data } = await apiRequest("/api/poker/tables", {
-        method: "POST",
-        body: JSON.stringify({
-          email: currentUser.email,
-          name,
-          variant,
-          max_seats,
-          starting_chips,
-          excluded_ranks,
-          invites,
-          lang: currentLang,
-        }),
+    let lastPokerData = { invites: [], tables: [] };
+    let lastFriendsData = { incoming: [], friends: [] };
+    let lastGroupsData = { invites: [], groups: [] };
+
+    function applyLobbyTexts() {
+      document.title = tl("pageTitle");
+      document.getElementById("lobbyBrandTitle").textContent = tl("brandTitle");
+      document.getElementById("refreshAllBtn").textContent = tl("refresh");
+      document.getElementById("logoutBtn").textContent = tl("logout");
+
+      document.querySelector('[data-tab="poker"]').textContent = tl("tabPoker");
+      document.querySelector('[data-tab="friends"]').textContent = tl("tabFriends");
+      document.querySelector('[data-tab="groups"]').textContent = tl("tabGroups");
+      document.querySelector('[data-tab="profile"]').textContent = tl("tabProfile");
+
+      document.getElementById("createTableTitle").textContent = tl("createTableTitle");
+      document.getElementById("tableTitleLabel").textContent = tl("tableTitleLabel");
+      document.getElementById("tableTitleInput").placeholder = tl("tableTitlePh");
+      document.getElementById("gameTypeLabel").textContent = tl("gameTypeLabel");
+      document.getElementById("maxSeatsLabel").textContent = tl("maxSeatsLabel");
+      document.getElementById("startChipsLabel").textContent = tl("startChipsLabel");
+      document.getElementById("deckConfigLabel").textContent = tl("deckConfigLabel");
+      document.getElementById("inviteDirectLabel").textContent = tl("inviteDirectLabel");
+      document.getElementById("inviteIdentifiersInput").placeholder = tl("inviteDirectPh");
+      document.getElementById("createTableBtn").textContent = tl("createTableBtn");
+
+      document.getElementById("tableInvitesTitle").textContent = tl("tableInvitesTitle");
+      document.getElementById("activeTablesTitle").textContent = tl("activeTablesTitle");
+
+      document.getElementById("addFriendTitle").textContent = tl("addFriendTitle");
+      document.getElementById("friendTargetLabel").textContent = tl("friendTargetLabel");
+      document.getElementById("sendFriendReqBtn").textContent = tl("sendFriendReqBtn");
+      document.getElementById("incomingReqTitle").textContent = tl("incomingReqTitle");
+      document.getElementById("myFriendsTitle").textContent = tl("myFriendsTitle");
+
+      document.getElementById("createGroupTitle").textContent = tl("createGroupTitle");
+      document.getElementById("groupNameLabel").textContent = tl("groupNameLabel");
+      document.getElementById("groupNameInput").placeholder = tl("groupNamePh");
+      document.getElementById("createGroupBtn").textContent = tl("createGroupBtn");
+      document.getElementById("groupInvitesTitle").textContent = tl("groupInvitesTitle");
+      document.getElementById("myGroupsTitle").textContent = tl("myGroupsTitle");
+
+      document.getElementById("profileSettingsTitle").textContent = tl("profileSettingsTitle");
+      document.getElementById("profileNicknameLabel").textContent = tl("profileNicknameLabel");
+      document.getElementById("currentPwLabel").textContent = tl("currentPwLabel");
+      document.getElementById("newPwLabel").textContent = tl("newPwLabel");
+      document.getElementById("saveProfileBtn").textContent = tl("saveProfileBtn");
+      document.getElementById("avatarTitle").textContent = tl("avatarTitle");
+      document.getElementById("uploadAvatarBtn").textContent = tl("uploadAvatarBtn");
+      document.getElementById("removeAvatarBtn").textContent = tl("removeAvatarBtn");
+
+      document.getElementById("headerUserName").textContent = publicName(currentUser);
+      paintAvatar(document.getElementById("headerAvatar"), currentUser);
+      paintAvatar(document.getElementById("bigAvatarPreview"), currentUser);
+
+      renderPokerSection(lastPokerData);
+      renderFriendsSection(lastFriendsData);
+      renderGroupsSection(lastGroupsData);
+    }
+
+    window.SalomanjeI18N.renderLangSelect(document.getElementById("langSelectWrap"), () => {
+      applyLobbyTexts();
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".tab-panel").forEach((p) => {
+          p.classList.toggle("active", p.id === `tab-${target}`);
+        });
       });
+    });
 
-      if (!res.ok || data.ok === false) {
-        setToast("pokerMsg", data.message || tLobby("actionFailed"), false);
-        return;
-      }
-
-      setToast("pokerMsg", data.message || tLobby("tableCreated"), true);
-      document.getElementById("tableName").value = "";
-      document.getElementById("inviteTargets").value = "";
-      await loadPokerData();
-    }
-
-    function joinPokerTable(tableId) {
-      if (!tableId) return;
-      window.location.href = `/table.html?tableId=${encodeURIComponent(tableId)}`;
-    }
-
-    async function loadFriends() {
-      if (!currentUser?.email) return;
-      const q = encodeURIComponent(currentUser.email);
-      const { res, data } = await apiRequest(`/api/friends?email=${q}`);
-      const listEl = document.getElementById("friendsList");
-      const friends = res.ok && Array.isArray(data.friends) ? data.friends : [];
-      if (!friends.length) {
-        listEl.innerHTML = `<div class="muted">Henüz arkadaş eklenmemiş.</div>`;
-        return;
-      }
-      listEl.innerHTML = friends
-        .map(
-          (f) => `
-        <div class="list-item">
-          <div>
-            <strong>${escapeHtml(f.nickname || f.email)}</strong>
-            <div class="muted">${escapeHtml(f.email || "")}</div>
-          </div>
-        </div>`
-        )
-        .join("");
-    }
-
-    async function addFriend(e) {
-      e.preventDefault();
-      const target = document.getElementById("friendQuery").value.trim();
-      if (!target) return;
-      const { res, data } = await apiRequest("/api/friends", {
-        method: "POST",
-        body: JSON.stringify({ email: currentUser.email, target, lang: currentLang }),
-      });
-      if (!res.ok || data.ok === false) {
-        setToast("friendsMsg", data.message || tLobby("actionFailed"), false);
-        return;
-      }
-      document.getElementById("friendQuery").value = "";
-      setToast("friendsMsg", data.message || "Eklendi.", true);
-      await loadFriends();
-    }
-
-    async function loadGroups() {
-      if (!currentUser?.email) return;
-      const q = encodeURIComponent(currentUser.email);
-      const { res, data } = await apiRequest(`/api/groups?email=${q}`);
-      const listEl = document.getElementById("groupsList");
-      const groups = res.ok && Array.isArray(data.groups) ? data.groups : [];
-      if (!groups.length) {
-        listEl.innerHTML = `<div class="muted">Henüz grup bulunmuyor.</div>`;
-        return;
-      }
-      listEl.innerHTML = groups
-        .map(
-          (g) => `
-        <div class="list-item">
-          <div>
-            <strong>${escapeHtml(g.name || "Grup")}</strong>
-            <div class="muted">${escapeHtml(Array.isArray(g.members) ? g.members.join(", ") : "")}</div>
-          </div>
-        </div>`
-        )
-        .join("");
-    }
-
-    async function createGroup(e) {
-      e.preventDefault();
-      const name = document.getElementById("groupName").value.trim();
-      const members = document
-        .getElementById("groupMembers")
-        .value.split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const { res, data } = await apiRequest("/api/groups", {
-        method: "POST",
-        body: JSON.stringify({ email: currentUser.email, name, members, lang: currentLang }),
-      });
-      if (!res.ok || data.ok === false) {
-        setToast("groupsMsg", data.message || tLobby("actionFailed"), false);
-        return;
-      }
-      document.getElementById("groupName").value = "";
-      document.getElementById("groupMembers").value = "";
-      setToast("groupsMsg", data.message || "Grup oluşturuldu.", true);
-      await loadGroups();
-    }
-
-    function logoutLobby() {
+    document.getElementById("logoutBtn").addEventListener("click", () => {
       sessionStorage.removeItem("projem_user");
-      localStorage.removeItem("salomanje_user");
-      window.location.href = "/index.html";
+      window.location.replace("/index.html");
+    });
+
+    function renderPokerSection(data) {
+      lastPokerData = data;
+      const invWrap = document.getElementById("tableInvitesList");
+      invWrap.innerHTML = "";
+      if (!data.invites || !data.invites.length) {
+        invWrap.innerHTML = `<div class="muted">${tl("noInvites")}</div>`;
+      } else {
+        data.invites.forEach((inv) => {
+          const row = document.createElement("div");
+          row.className = "list-row";
+          const ownerText = publicName({ nickname: inv.owner_nickname, display_name: inv.owner_display, email: inv.owner_email });
+          row.innerHTML = `<div><strong>${inv.title}</strong><div class="muted">${ownerText}</div></div>`;
+          const actions = document.createElement("div");
+          actions.style.display = "flex";
+          actions.style.gap = "6px";
+
+          const acc = document.createElement("button");
+          acc.type = "button";
+          acc.className = "btn btn-start btn-sm";
+          acc.textContent = tl("accept");
+          acc.onclick = async () => {
+            const res = await fetch("/api/poker/respond", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, tableId: inv.table_id, action: "accept" }),
+            });
+            const out = await res.json();
+            setFeedback(out.message || "", out.ok ? "success" : "error");
+            await refreshAll();
+          };
+
+          const dec = document.createElement("button");
+          dec.type = "button";
+          dec.className = "btn btn-danger btn-sm";
+          dec.textContent = tl("decline");
+          dec.onclick = async () => {
+            const res = await fetch("/api/poker/respond", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, tableId: inv.table_id, action: "decline" }),
+            });
+            const out = await res.json();
+            setFeedback(out.message || "", out.ok ? "success" : "error");
+            await refreshAll();
+          };
+
+          actions.append(acc, dec);
+          row.appendChild(actions);
+          invWrap.appendChild(row);
+        });
+      }
+
+      const tblWrap = document.getElementById("activeTablesList");
+      tblWrap.innerHTML = "";
+      if (!data.tables || !data.tables.length) {
+        tblWrap.innerHTML = `<div class="muted">${tl("noTables")}</div>`;
+      } else {
+        data.tables.forEach((tbl) => {
+          const row = document.createElement("div");
+          row.className = "list-row";
+          const meta = tl("seatsInfo", {
+            accepted: tbl.accepted_count,
+            max: tbl.max_seats,
+            chips: tbl.starting_chips || 1000,
+          });
+          row.innerHTML = `<div><strong>${tbl.title}</strong><div class="muted">${meta}</div></div>`;
+
+          const enterBtn = document.createElement("button");
+          enterBtn.type = "button";
+          enterBtn.className = "btn btn-primary btn-sm";
+          enterBtn.textContent = tl("enterTable");
+          enterBtn.onclick = () => {
+            window.location.href = `/table.html?tableId=${encodeURIComponent(tbl.id)}`;
+          };
+          row.appendChild(enterBtn);
+          tblWrap.appendChild(row);
+        });
+      }
     }
 
-    async function refreshAllLobbyData() {
-      if (!currentUser) return;
-      renderUserHeader(currentUser);
-      await Promise.all([loadProfile(), loadPokerData(), loadFriends(), loadGroups()]);
+    function renderFriendsSection(data) {
+      lastFriendsData = data;
+      const incWrap = document.getElementById("incomingFriendsList");
+      incWrap.innerHTML = "";
+      if (!data.incoming || !data.incoming.length) {
+        incWrap.innerHTML = `<div class="muted">${tl("noInvites")}</div>`;
+      } else {
+        data.incoming.forEach((req) => {
+          const row = document.createElement("div");
+          row.className = "list-row";
+          const sender = publicName({
+            nickname: req.sender_nickname,
+            display_name: req.sender_display,
+            email: req.sender_email,
+          });
+          row.innerHTML = `<span>${sender}</span>`;
+          const btns = document.createElement("div");
+          btns.style.display = "flex";
+          btns.style.gap = "6px";
+
+          const acc = document.createElement("button");
+          acc.type = "button";
+          acc.className = "btn btn-start btn-sm";
+          acc.textContent = tl("accept");
+          acc.onclick = async () => {
+            await fetch("/api/friends/respond", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, requestId: req.request_id, action: "accept" }),
+            });
+            await refreshAll();
+          };
+
+          const dec = document.createElement("button");
+          dec.type = "button";
+          dec.className = "btn btn-danger btn-sm";
+          dec.textContent = tl("decline");
+          dec.onclick = async () => {
+            await fetch("/api/friends/respond", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, requestId: req.request_id, action: "decline" }),
+            });
+            await refreshAll();
+          };
+
+          btns.append(acc, dec);
+          row.appendChild(btns);
+          incWrap.appendChild(row);
+        });
+      }
+
+      const listWrap = document.getElementById("friendsList");
+      listWrap.innerHTML = "";
+      if (!data.friends || !data.friends.length) {
+        listWrap.innerHTML = `<div class="muted">${tl("noFriends")}</div>`;
+      } else {
+        data.friends.forEach((fr) => {
+          const row = document.createElement("div");
+          row.className = "list-row";
+          const name = publicName({
+            nickname: fr.friend_nickname,
+            display_name: fr.friend_display,
+            email: fr.friend_email,
+          });
+          row.innerHTML = `<span>${name}</span>`;
+          const remBtn = document.createElement("button");
+          remBtn.type = "button";
+          remBtn.className = "btn btn-danger btn-sm";
+          remBtn.textContent = tl("removeFriend");
+          remBtn.onclick = async () => {
+            await fetch("/api/friends/remove", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, friendId: fr.friend_id }),
+            });
+            await refreshAll();
+          };
+          row.appendChild(remBtn);
+          listWrap.appendChild(row);
+        });
+      }
     }
 
-    if (currentUser) {
-      applyLobbyLang();
-      refreshAllLobbyData();
+    function renderGroupsSection(data) {
+      lastGroupsData = data;
+      const invWrap = document.getElementById("groupInvitesList");
+      invWrap.innerHTML = "";
+      if (!data.invites || !data.invites.length) {
+        invWrap.innerHTML = `<div class="muted">${tl("noInvites")}</div>`;
+      } else {
+        data.invites.forEach((inv) => {
+          const row = document.createElement("div");
+          row.className = "list-row";
+          row.innerHTML = `<div><strong>${inv.group_name}</strong><div class="muted">${inv.owner_display || ""}</div></div>`;
+          const btns = document.createElement("div");
+          btns.style.display = "flex";
+          btns.style.gap = "6px";
+
+          const acc = document.createElement("button");
+          acc.type = "button";
+          acc.className = "btn btn-start btn-sm";
+          acc.textContent = tl("accept");
+          acc.onclick = async () => {
+            await fetch("/api/groups/respond", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, groupId: inv.group_id, action: "accept" }),
+            });
+            await refreshAll();
+          };
+
+          const dec = document.createElement("button");
+          dec.type = "button";
+          dec.className = "btn btn-danger btn-sm";
+          dec.textContent = tl("decline");
+          dec.onclick = async () => {
+            await fetch("/api/groups/respond", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, groupId: inv.group_id, action: "decline" }),
+            });
+            await refreshAll();
+          };
+
+          btns.append(acc, dec);
+          row.appendChild(btns);
+          invWrap.appendChild(row);
+        });
+      }
+
+      const grpWrap = document.getElementById("groupsList");
+      grpWrap.innerHTML = "";
+      if (!data.groups || !data.groups.length) {
+        grpWrap.innerHTML = `<div class="muted">${tl("noGroups")}</div>`;
+      } else {
+        data.groups.forEach((grp) => {
+          const card = document.createElement("div");
+          card.className = "card";
+          const memberNames = (grp.members || []).map((m) => publicName(m)).join(", ");
+          card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong>${grp.group_name}</strong>
+              <span class="badge">${(grp.members || []).length}</span>
+            </div>
+            <div class="muted">${memberNames}</div>
+          `;
+
+          const inviteRow = document.createElement("div");
+          inviteRow.style.display = "flex";
+          inviteRow.style.gap = "8px";
+          inviteRow.style.flexWrap = "wrap";
+
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.placeholder = tl("inviteToGroupPh");
+          inp.style.cssText = "flex:1;min-width:180px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--card-2);color:var(--text);";
+
+          const sendBtn = document.createElement("button");
+          sendBtn.type = "button";
+          sendBtn.className = "btn btn-primary btn-sm";
+          sendBtn.textContent = tl("inviteBtn");
+          sendBtn.onclick = async () => {
+            const res = await fetch("/api/groups/invite", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: myEmail, groupId: grp.group_id, emails: inp.value }),
+            });
+            const out = await res.json();
+            setFeedback(out.message || "", out.ok ? "success" : "error");
+            inp.value = "";
+            await refreshAll();
+          };
+
+          inviteRow.append(inp, sendBtn);
+          card.appendChild(inviteRow);
+          grpWrap.appendChild(card);
+        });
+      }
     }
+
+    document.getElementById("createTableForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/poker/tables", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: myEmail,
+          title: document.getElementById("tableTitleInput").value,
+          gameType: document.getElementById("gameTypeSelect").value,
+          maxSeats: Number(document.getElementById("maxSeatsSelect").value),
+          startingChips: Number(document.getElementById("startingChipsInput").value),
+          deckConfig: {
+            allow2: document.getElementById("allow2").checked,
+            allow3: document.getElementById("allow3").checked,
+            allow4: document.getElementById("allow4").checked,
+            allow5: document.getElementById("allow5").checked,
+          },
+          inviteIdentifiers: document.getElementById("inviteIdentifiersInput").value,
+        }),
+      });
+      const out = await res.json();
+      setFeedback(out.message || "", out.ok ? "success" : "error");
+      if (out.ok) {
+        document.getElementById("inviteIdentifiersInput").value = "";
+        await refreshAll();
+      }
+    });
+
+    document.getElementById("friendRequestForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const target = document.getElementById("friendTargetInput").value.trim();
+      const res = await fetch("/api/friends/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: myEmail, target }),
+      });
+      const out = await res.json();
+      setFeedback(out.message || "", out.ok ? "success" : "error");
+      if (out.ok) {
+        document.getElementById("friendTargetInput").value = "";
+        await refreshAll();
+      }
+    });
+
+    document.getElementById("createGroupForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("groupNameInput").value.trim();
+      const res = await fetch("/api/groups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: myEmail, name }),
+      });
+      const out = await res.json();
+      setFeedback(out.message || "", out.ok ? "success" : "error");
+      if (out.ok) {
+        document.getElementById("groupNameInput").value = "";
+        await refreshAll();
+      }
+    });
+
+    document.getElementById("profileForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/profile/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: myEmail,
+          nickname: document.getElementById("nicknameInput").value,
+          currentPassword: document.getElementById("currentPasswordInput").value,
+          newPassword: document.getElementById("newPasswordInput").value,
+        }),
+      });
+      const out = await res.json();
+      setFeedback(out.message || "", out.ok ? "success" : "error");
+      if (out.ok && out.user) {
+        currentUser = out.user;
+        sessionStorage.setItem("projem_user", JSON.stringify(currentUser));
+        document.getElementById("currentPasswordInput").value = "";
+        document.getElementById("newPasswordInput").value = "";
+        applyLobbyTexts();
+      }
+    });
+
+    document.getElementById("uploadAvatarBtn").addEventListener("click", async () => {
+      const fileInput = document.getElementById("avatarFileInput");
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        setFeedback(tl("selectImageFirst"), "error");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const res = await fetch("/api/profile/avatar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: myEmail,
+            mime: file.type,
+            dataBase64: reader.result,
+          }),
+        });
+        const out = await res.json();
+        setFeedback(out.message || "", out.ok ? "success" : "error");
+        if (out.ok && out.user) {
+          currentUser = out.user;
+          sessionStorage.setItem("projem_user", JSON.stringify(currentUser));
+          applyLobbyTexts();
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("removeAvatarBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/profile/avatar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: myEmail, remove: true }),
+      });
+      const out = await res.json();
+      setFeedback(out.message || "", out.ok ? "success" : "error");
+      if (out.ok && out.user) {
+        currentUser = out.user;
+        sessionStorage.setItem("projem_user", JSON.stringify(currentUser));
+        applyLobbyTexts();
+      }
+    });
+
+    async function refreshAll() {
+      try {
+        const q = encodeURIComponent(myEmail);
+        const [profRes, pokerRes, friendsRes, groupsRes] = await Promise.all([
+          fetch(`/api/profile?email=${q}`),
+          fetch(`/api/poker?email=${q}`),
+          fetch(`/api/friends?email=${q}`),
+          fetch(`/api/groups?email=${q}`),
+        ]);
+
+        if (profRes.ok) {
+          const pData = await profRes.json();
+          if (pData.ok && pData.user) {
+            currentUser = pData.user;
+            sessionStorage.setItem("projem_user", JSON.stringify(currentUser));
+            document.getElementById("nicknameInput").value = currentUser.nickname || "";
+          }
+        }
+        if (pokerRes.ok) {
+          const pkData = await pokerRes.json();
+          if (pkData.ok) renderPokerSection(pkData);
+        }
+        if (friendsRes.ok) {
+          const frData = await friendsRes.json();
+          if (frData.ok) renderFriendsSection(frData);
+        }
+        if (groupsRes.ok) {
+          const grData = await groupsRes.json();
+          if (grData.ok) renderGroupsSection(grData);
+        }
+        applyLobbyTexts();
+      } catch {
+        setFeedback(tl("errNetwork"), "error");
+      }
+    }
+
+    document.getElementById("refreshAllBtn").addEventListener("click", refreshAll);
+
+    document.getElementById("nicknameInput").value = currentUser?.nickname || "";
+    applyLobbyTexts();
+    refreshAll();
   </script>
 </body>
 </html>
