@@ -478,7 +478,651 @@ const server = http.createServer(async (req, res) => {
       message: trMsg(req, "groupCreated", {}, parsedUrl, body),
     });
   }
+  const pokerTablesStore = global.__salomanjePokerTables || new Map();
+  global.__salomanjePokerTables = pokerTablesStore;
+  let nextPokerTableNum = global.__salomanjePokerTableNum || 1001;
 
+  const socialStore = global.__salomanjeSocialStore || {
+    friendsByEmail: new Map(),
+    incomingByEmail: new Map(),
+    outgoingByEmail: new Map(),
+    groups: new Map(),
+    nextGroupId: 1,
+    nextReqId: 1,
+  };
+  global.__salomanjeSocialStore = socialStore;
+
+  function ensureSocialUser(email) {
+    const k = normalizeEmail(email);
+    if (!socialStore.friendsByEmail.has(k)) socialStore.friendsByEmail.set(k, []);
+    if (!socialStore.incomingByEmail.has(k)) socialStore.incomingByEmail.set(k, []);
+    if (!socialStore.outgoingByEmail.has(k)) socialStore.outgoingByEmail.set(k, []);
+    return k;
+  }
+
+  function buildPokerDeck(deckConfig = {}) {
+    const suits = ["♠", "♥", "♦", "♣"];
+    const excluded = new Set();
+    if (deckConfig.allow2 === false) excluded.add("2");
+    if (deckConfig.allow3 === false) excluded.add("3");
+    if (deckConfig.allow4 === false) excluded.add("4");
+    if (deckConfig.allow5 === false) excluded.add("5");
+    if (Array.isArray(deckConfig.excluded_ranks)) {
+      for (const r of deckConfig.excluded_ranks) excluded.add(String(r));
+    }
+    const ranks = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"].filter(
+      (r) => !excluded.has(r)
+    );
+    const deck = [];
+    for (const s of suits) {
+      for (const r of ranks) deck.push(`${r}${s}`);
+    }
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    return deck;
+  }
+
+  function serializePokerTable(tbl, requesterEmail) {
+    const reqKey = normalizeEmail(requesterEmail);
+    const dealerPlayer = tbl.players.find((p) => p.is_dealer) || tbl.players[0] || null;
+    const acceptedPlayers = tbl.players.filter((p) => p.status === "joined");
+    return {
+      id: tbl.id,
+      title: tbl.title,
+      game_type: tbl.game_type,
+      starting_chips: tbl.starting_chips,
+      min_raise: tbl.min_raise,
+      max_seats: tbl.max_seats,
+      accepted_count: acceptedPlayers.length,
+      deck_config: tbl.deck_config,
+      status: tbl.status,
+      hand_number: tbl.hand_number,
+      current_round: tbl.current_round,
+      dealing_step: tbl.dealing_step,
+      current_bet: tbl.current_bet,
+      pot: tbl.pot,
+      current_turn_user_id: tbl.current_turn_user_id,
+      owner_email: tbl.owner_email,
+      is_owner: normalizeEmail(tbl.owner_email) === reqKey,
+      is_current_dealer: dealerPlayer ? normalizeEmail(dealerPlayer.email) === reqKey : false,
+      current_dealer_email: dealerPlayer ? dealerPlayer.email : tbl.owner_email,
+      current_dealer_display: dealerPlayer ? dealerPlayer.display_name : tbl.owner_email,
+      last_hand_summary: tbl.last_hand_summary || "",
+      shared_card: tbl.shared_card || null,
+      community_cards: tbl.community_cards || [],
+      players: tbl.players.map((p) => ({
+        user_id: p.user_id,
+        seat_number: p.seat_number,
+        email: p.email,
+        nickname: p.nickname || null,
+        display_name: p.display_name,
+        has_avatar: Boolean(p.has_avatar),
+        status: p.status,
+        chips: p.chips,
+        total_granted_chips: p.total_granted_chips || tbl.starting_chips,
+        current_bet: p.current_bet || 0,
+        folded: Boolean(p.folded),
+        all_in: Boolean(p.all_in),
+        is_dealer: Boolean(p.is_dealer),
+        is_sb: Boolean(p.is_sb),
+        is_bb: Boolean(p.is_bb),
+        hand_rank_label: p.hand_rank_label || "",
+        hidden_cards_count: p.hidden_cards_count || 0,
+        hole_cards: p.hole_cards || [],
+        lost_over_80: Boolean(p.lost_over_80),
+        rebuy_requested: Boolean(p.rebuy_requested),
+        rebuy_amount: p.rebuy_amount || tbl.starting_chips,
+      })),
+    };
+  }
+
+  if (path === "/api/poker" && req.method === "GET") {
+    const email = normalizeEmail(parsedUrl.searchParams.get("email"));
+    const tables = [];
+    const invites = [];
+    for (const tbl of pokerTablesStore.values()) {
+      const member = tbl.players.find((p) => normalizeEmail(p.email) === email);
+      if (!member) continue;
+      if (member.status === "invited" && tbl.status === "lobby") {
+        invites.push({
+          table_id: tbl.id,
+          table_name: tbl.title,
+          from_email: tbl.owner_email,
+        });
+      } else if (member.status === "joined" && tbl.status !== "finished") {
+        tables.push({
+          id: tbl.id,
+          name: tbl.title,
+          variant: tbl.game_type,
+          max_seats: tbl.max_seats,
+        });
+      }
+    }
+    return sendJson(res, 200, { ok: true, invites, tables });
+  }
+
+  if (path === "/api/poker/tables" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const email = normalizeEmail(body.email);
+      const ownerUser = (email && (await getUserByEmail(email))) || {
+        id: 1,
+        email: email || "player@salomanje.local",
+        nickname: null,
+      };
+      const title = String(body.name || "Salomanje Masası").trim().slice(0, 60) || "Salomanje Masası";
+      const rawVariant = String(body.variant || "texas").toLowerCase();
+      const gameType = rawVariant.startsWith("zpoker") ? "zpoker" : "texas";
+      const maxSeats = Math.min(9, Math.max(2, Number(body.max_seats) || 6));
+      const startingChips = Math.max(100, Number(body.starting_chips) || 1000);
+      const excludedRanks = Array.isArray(body.excluded_ranks) ? body.excluded_ranks.map(Number) : [];
+      const deckConfig = {
+        allow2: !excludedRanks.includes(2),
+        allow3: !excludedRanks.includes(3),
+        allow4: !excludedRanks.includes(4),
+        allow5: !excludedRanks.includes(5),
+        excluded_ranks: excludedRanks,
+      };
+
+      const id = nextPokerTableNum++;
+      global.__salomanjePokerTableNum = nextPokerTableNum;
+
+      const players = [
+        {
+          user_id: Number(ownerUser.id || 1),
+          seat_number: 1,
+          email: ownerUser.email,
+          nickname: ownerUser.nickname || null,
+          display_name: getPublicName(ownerUser),
+          has_avatar: Boolean(ownerUser.avatar || ownerUser.avatar_url),
+          status: "joined",
+          chips: startingChips,
+          total_granted_chips: startingChips,
+          current_bet: 0,
+          folded: false,
+          all_in: false,
+          is_dealer: true,
+          is_sb: false,
+          is_bb: false,
+          hole_cards: [],
+          hidden_cards_count: 0,
+        },
+      ];
+
+      const inviteList = Array.isArray(body.invites) ? body.invites : parseIdentifierList(body.invites);
+      let seatCursor = 2;
+      for (const ident of inviteList) {
+        if (players.length >= maxSeats) break;
+        const found = await findUserByEmailOrNickname(ident);
+        const invEmail = found ? found.email : normalizeEmail(ident);
+        if (!invEmail || players.some((p) => normalizeEmail(p.email) === normalizeEmail(invEmail))) continue;
+        players.push({
+          user_id: found ? Number(found.id) : seatCursor + 5000,
+          seat_number: seatCursor++,
+          email: invEmail,
+          nickname: found?.nickname || null,
+          display_name: found ? getPublicName(found) : invEmail.split("@")[0],
+          has_avatar: Boolean(found?.avatar || found?.avatar_url),
+          status: "invited",
+          chips: startingChips,
+          total_granted_chips: startingChips,
+          current_bet: 0,
+          folded: false,
+          all_in: false,
+          is_dealer: false,
+          is_sb: false,
+          is_bb: false,
+          hole_cards: [],
+          hidden_cards_count: 0,
+        });
+      }
+
+      const tbl = {
+        id,
+        title,
+        game_type: gameType,
+        zpoker_submode: rawVariant,
+        starting_chips: startingChips,
+        min_raise: gameType === "zpoker" ? 10 : 20,
+        max_seats: maxSeats,
+        deck_config: deckConfig,
+        status: "lobby",
+        hand_number: 0,
+        current_round: "waiting",
+        dealing_step: "betting",
+        current_bet: 0,
+        pot: 0,
+        current_turn_user_id: null,
+        owner_email: ownerUser.email,
+        last_hand_summary: "",
+        shared_card: null,
+        community_cards: [],
+        deck: buildPokerDeck(deckConfig),
+        players,
+      };
+
+      pokerTablesStore.set(id, tbl);
+      return sendJson(res, 201, {
+        ok: true,
+        id,
+        table: serializePokerTable(tbl, ownerUser.email),
+        message: trMsg(req, "tableCreated", { title }, parsedUrl, body),
+      });
+    } catch (err) {
+      return sendJson(res, 500, {
+        ok: false,
+        message: trMsg(req, "serverError", {}, parsedUrl),
+        detail: err.message,
+      });
+    }
+  }
+
+  if (path === "/api/poker/table" && req.method === "GET") {
+    const email = normalizeEmail(parsedUrl.searchParams.get("email"));
+    const tableId = Number(parsedUrl.searchParams.get("tableId"));
+    const tbl = pokerTablesStore.get(tableId);
+    if (!tbl) return sendJson(res, 404, { ok: false, message: trMsg(req, "tableNotFound", {}, parsedUrl) });
+    return sendJson(res, 200, { ok: true, table: serializePokerTable(tbl, email) });
+  }
+
+  if (path === "/api/poker/start" && req.method === "POST") {
+    const body = await readBody(req);
+    const tableId = Number(body.tableId);
+    const tbl = pokerTablesStore.get(tableId);
+    if (!tbl) return sendJson(res, 404, { ok: false, message: trMsg(req, "tableNotFound", {}, parsedUrl, body) });
+
+    tbl.deck = buildPokerDeck(tbl.deck_config);
+    tbl.hand_number = Number(tbl.hand_number || 0) + 1;
+    tbl.status = "in_progress";
+    tbl.current_round = "preflop";
+    tbl.dealing_step = "betting";
+    tbl.current_bet = 0;
+    tbl.pot = 0;
+    tbl.community_cards = [];
+    tbl.shared_card = null;
+
+    const joined = tbl.players.filter((p) => p.status === "joined");
+    const holeCount = tbl.game_type === "zpoker" ? 5 : 2;
+    for (const p of joined) {
+      p.folded = false;
+      p.all_in = false;
+      p.current_bet = 0;
+      p.hand_rank_label = "";
+      p.hole_cards = [];
+      for (let i = 0; i < holeCount; i++) {
+        if (tbl.deck.length > 0) p.hole_cards.push(tbl.deck.pop());
+      }
+      p.hidden_cards_count = 0;
+    }
+
+    if (tbl.game_type === "zpoker" && tbl.deck.length > 0) {
+      tbl.shared_card = tbl.deck.pop();
+    }
+
+    tbl.current_turn_user_id = joined[0] ? joined[0].user_id : null;
+    tbl.last_hand_summary = `${titleOrHand(tbl)} başladı.`;
+    return sendJson(res, 200, { ok: true, message: trMsg(req, "actionSuccess", {}, parsedUrl, body) });
+  }
+
+  function titleOrHand(tbl) {
+    return `${tbl.title} · El #${tbl.hand_number || 1}`;
+  }
+
+  if (path === "/api/poker/action" && req.method === "POST") {
+    const body = await readBody(req);
+    const email = normalizeEmail(body.email);
+    const tableId = Number(body.tableId);
+    const act = String(body.action || "").toLowerCase();
+    const tbl = pokerTablesStore.get(tableId);
+    if (!tbl) return sendJson(res, 404, { ok: false, message: trMsg(req, "tableNotFound", {}, parsedUrl, body) });
+
+    const actor = tbl.players.find((p) => normalizeEmail(p.email) === email && p.status === "joined");
+    if (!actor) return sendJson(res, 403, { ok: false, message: trMsg(req, "notTableMember", {}, parsedUrl, body) });
+
+    if (act === "fold") {
+      actor.folded = true;
+    } else if (act === "check") {
+      // check
+    } else if (act === "call") {
+      const toCall = Math.min(actor.chips, Math.max(0, Number(tbl.current_bet || 0) - Number(actor.current_bet || 0)));
+      actor.chips -= toCall;
+      actor.current_bet += toCall;
+      tbl.pot += toCall;
+    } else if (act === "raise") {
+      const addAmt = Math.min(actor.chips, Math.max(1, Number(body.raiseAmount) || tbl.min_raise || 20));
+      actor.chips -= addAmt;
+      actor.current_bet += addAmt;
+      tbl.current_bet = Math.max(Number(tbl.current_bet || 0), actor.current_bet);
+      tbl.pot += addAmt;
+    } else if (act === "allin") {
+      const allAmt = actor.chips;
+      actor.chips = 0;
+      actor.current_bet += allAmt;
+      actor.all_in = true;
+      tbl.current_bet = Math.max(Number(tbl.current_bet || 0), actor.current_bet);
+      tbl.pot += allAmt;
+    }
+
+    const activePlayers = tbl.players.filter((p) => p.status === "joined" && !p.folded && !p.all_in);
+    if (activePlayers.length > 0) {
+      const idx = activePlayers.findIndex((p) => p.user_id === actor.user_id);
+      const next = activePlayers[(idx + 1) % activePlayers.length];
+      tbl.current_turn_user_id = next ? next.user_id : null;
+    }
+
+    if (tbl.game_type === "texas") {
+      if (tbl.current_round === "preflop" && tbl.community_cards.length === 0) {
+        tbl.community_cards.push(...[tbl.deck.pop(), tbl.deck.pop(), tbl.deck.pop()].filter(Boolean));
+        tbl.current_round = "flop";
+      } else if (tbl.current_round === "flop" && tbl.community_cards.length === 3) {
+        tbl.community_cards.push(...[tbl.deck.pop()].filter(Boolean));
+        tbl.current_round = "turn";
+      } else if (tbl.current_round === "turn" && tbl.community_cards.length === 4) {
+        tbl.community_cards.push(...[tbl.deck.pop()].filter(Boolean));
+        tbl.current_round = "river";
+      }
+    }
+
+    return sendJson(res, 200, { ok: true, message: trMsg(req, "actionSuccess", {}, parsedUrl, body) });
+  }
+
+  if (path === "/api/poker/deal-card" && req.method === "POST") {
+    const body = await readBody(req);
+    const tbl = pokerTablesStore.get(Number(body.tableId));
+    if (!tbl) return sendJson(res, 404, { ok: false, message: trMsg(req, "tableNotFound", {}, parsedUrl, body) });
+    if (tbl.game_type === "texas" && tbl.community_cards.length < 5 && tbl.deck.length > 0) {
+      tbl.community_cards.push(tbl.deck.pop());
+    } else if (tbl.game_type === "zpoker" && tbl.deck.length > 0) {
+      tbl.shared_card = tbl.deck.pop();
+    }
+    return sendJson(res, 200, { ok: true, message: trMsg(req, "actionSuccess", {}, parsedUrl, body) });
+  }
+
+  if (path === "/api/poker/draw" && req.method === "POST") {
+    const body = await readBody(req);
+    const email = normalizeEmail(body.email);
+    const tbl = pokerTablesStore.get(Number(body.tableId));
+    if (!tbl) return sendJson(res, 404, { ok: false, message: trMsg(req, "tableNotFound", {}, parsedUrl, body) });
+    const actor = tbl.players.find((p) => normalizeEmail(p.email) === email && p.status === "joined");
+    if (!actor) return sendJson(res, 403, { ok: false, message: trMsg(req, "notTableMember", {}, parsedUrl, body) });
+    const dropSet = new Set((Array.isArray(body.dropIndices) ? body.dropIndices : []).map(Number));
+    actor.hole_cards = (actor.hole_cards || []).filter((_, idx) => !dropSet.has(idx));
+    while (actor.hole_cards.length < 5 && tbl.deck.length > 0) {
+      actor.hole_cards.push(tbl.deck.pop());
+    }
+    return sendJson(res, 200, { ok: true, message: trMsg(req, "actionSuccess", {}, parsedUrl, body) });
+  }
+
+  if (path === "/api/poker/leave" && req.method === "POST") {
+    const body = await readBody(req);
+    const email = normalizeEmail(body.email);
+    const tbl = pokerTablesStore.get(Number(body.tableId));
+    if (!tbl) return sendJson(res, 404, { ok: false, message: trMsg(req, "tableNotFound", {}, parsedUrl, body) });
+    const member = tbl.players.find((p) => normalizeEmail(p.email) === email);
+    if (member) member.status = "left";
+    return sendJson(res, 200, { ok: true, message: trMsg(req, "actionSuccess", {}, parsedUrl, body) });
+  }
+
+  if (path === "/api/poker/rebuy/request" && req.method === "POST") {
+    const body = await readBody(req);
+    const email = normalizeEmail(body.email);
+    const tbl = pokerTablesStore.get(Number(body.tableId));
+    if (!tbl) return sendJson(res, 404, { ok: false, message: trMsg(req, "tableNotFound", {}, parsedUrl, body) });
+    const member = tbl.players.find((p) => normalizeEmail(p.email) === email);
+    if (member) {
+      member.rebuy_requested = true;
+      member.rebuy_amount = tbl.starting_chips || 1000;
+    }
+    return sendJson(res, 200, { ok: true, message: trMsg(req, "actionSuccess", {}, parsedUrl, body) });
+  }
+
+  if (path === "/api/poker/rebuy/respond" && req.method === "POST") {
+    const body = await readBody(req);
+    const tbl = pokerTablesStore.get(Number(body.tableId));
+    if (!tbl) return sendJson(res, 404, { ok: false, message: trMsg(req, "tableNotFound", {}, parsedUrl, body) });
+    const target = tbl.players.find((p) => Number(p.user_id) === Number(body.targetUserId));
+    if (target) {
+      if (body.approve) {
+        const amt = Number(target.rebuy_amount || tbl.starting_chips || 1000);
+        target.chips = Number(target.chips || 0) + amt;
+        target.total_granted_chips = Number(target.total_granted_chips || tbl.starting_chips || 1000) + amt;
+      }
+      target.rebuy_requested = false;
+    }
+    return sendJson(res, 200, { ok: true, message: trMsg(req, "actionSuccess", {}, parsedUrl, body) });
+  }
+
+  if (
+    path === "/api/friends" ||
+    path === "/api/friends/request" ||
+    path === "/api/friends/respond" ||
+    path === "/api/friends/remove"
+  ) {
+    if (req.method === "GET" && path === "/api/friends") {
+      const k = ensureSocialUser(parsedUrl.searchParams.get("email"));
+      return sendJson(res, 200, {
+        ok: true,
+        friends: socialStore.friendsByEmail.get(k) || [],
+        incoming: socialStore.incomingByEmail.get(k) || [],
+        outgoing: socialStore.outgoingByEmail.get(k) || [],
+      });
+    }
+
+    if (req.method === "POST") {
+      const body = await readBody(req);
+      const meKey = ensureSocialUser(body.email);
+
+      if (path === "/api/friends/respond") {
+        const reqId = Number(body.requestId);
+        const inc = socialStore.incomingByEmail.get(meKey) || [];
+        const foundReq = inc.find((r) => Number(r.request_id) === reqId);
+        socialStore.incomingByEmail.set(
+          meKey,
+          inc.filter((r) => Number(r.request_id) !== reqId)
+        );
+        if (foundReq && body.action === "accept") {
+          const senderKey = ensureSocialUser(foundReq.sender_email);
+          const myFriends = socialStore.friendsByEmail.get(meKey) || [];
+          const theirFriends = socialStore.friendsByEmail.get(senderKey) || [];
+          if (!myFriends.some((f) => normalizeEmail(f.friend_email) === senderKey)) {
+            myFriends.push({
+              friend_id: foundReq.sender_id,
+              friend_email: foundReq.sender_email,
+              friend_display: foundReq.sender_display,
+              friend_short: foundReq.sender_short,
+              friend_has_avatar: foundReq.sender_has_avatar,
+            });
+          }
+          if (!theirFriends.some((f) => normalizeEmail(f.friend_email) === meKey)) {
+            theirFriends.push({
+              friend_id: 0,
+              friend_email: meKey,
+              friend_display: meKey,
+              friend_short: meKey.slice(0, 1).toUpperCase(),
+              friend_has_avatar: false,
+            });
+          }
+          socialStore.friendsByEmail.set(meKey, myFriends);
+          socialStore.friendsByEmail.set(senderKey, theirFriends);
+        }
+        return sendJson(res, 200, { ok: true, message: trMsg(req, "actionSuccess", {}, parsedUrl, body) });
+      }
+
+      if (path === "/api/friends/remove") {
+        const fId = Number(body.friendId);
+        const cur = socialStore.friendsByEmail.get(meKey) || [];
+        socialStore.friendsByEmail.set(
+          meKey,
+          cur.filter((f) => Number(f.friend_id) !== fId)
+        );
+        return sendJson(res, 200, { ok: true, message: trMsg(req, "actionSuccess", {}, parsedUrl, body) });
+      }
+
+      const rawTarget = String(body.targetEmail || body.target || "").trim();
+      if (!rawTarget) {
+        return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
+      }
+      const targetUser = await findUserByEmailOrNickname(rawTarget);
+      const targetEmail = targetUser ? normalizeEmail(targetUser.email) : normalizeEmail(rawTarget);
+      const targetDisplay = targetUser ? getPublicName(targetUser) : rawTarget;
+      const targetKey = ensureSocialUser(targetEmail);
+
+      const reqId = socialStore.nextReqId++;
+      const outList = socialStore.outgoingByEmail.get(meKey) || [];
+      outList.push({
+        request_id: reqId,
+        target_id: targetUser ? Number(targetUser.id) : reqId,
+        target_email: targetEmail,
+        target_display: targetDisplay,
+        target_short: targetDisplay.slice(0, 1).toUpperCase(),
+        target_has_avatar: Boolean(targetUser?.avatar || targetUser?.avatar_url),
+      });
+      socialStore.outgoingByEmail.set(meKey, outList);
+
+      const incList = socialStore.incomingByEmail.get(targetKey) || [];
+      incList.push({
+        request_id: reqId,
+        sender_id: 0,
+        sender_email: meKey,
+        sender_display: meKey,
+        sender_short: meKey.slice(0, 1).toUpperCase(),
+        sender_has_avatar: false,
+      });
+      socialStore.incomingByEmail.set(targetKey, incList);
+
+      return sendJson(res, 200, { ok: true, message: trMsg(req, "friendAdded", {}, parsedUrl, body) });
+    }
+  }
+
+  if (
+    path === "/api/groups" ||
+    path === "/api/groups/respond" ||
+    path === "/api/groups/invite"
+  ) {
+    if (req.method === "GET" && path === "/api/groups") {
+      const meKey = normalizeEmail(parsedUrl.searchParams.get("email"));
+      const groups = [];
+      const invites = [];
+      for (const grp of socialStore.groups.values()) {
+        const mem = grp.members.find((m) => normalizeEmail(m.email) === meKey);
+        if (!mem) continue;
+        if (mem.status === "invited") {
+          invites.push({
+            group_id: grp.group_id,
+            group_name: grp.group_name,
+            owner_email: grp.owner_email,
+            invited_by_email: mem.invited_by || grp.owner_email,
+            invited_by_display: mem.invited_by || grp.owner_email,
+          });
+        } else if (mem.status === "joined") {
+          groups.push({
+            group_id: grp.group_id,
+            group_name: grp.group_name,
+            my_role: normalizeEmail(grp.owner_email) === meKey ? "owner" : "member",
+            members: grp.members.filter((x) => x.status === "joined"),
+          });
+        }
+      }
+      return sendJson(res, 200, { ok: true, groups, invites });
+    }
+
+    if (req.method === "POST") {
+      const body = await readBody(req);
+      const meKey = normalizeEmail(body.email);
+
+      if (path === "/api/groups/respond") {
+        const grp = socialStore.groups.get(Number(body.groupId));
+        if (grp) {
+          const mem = grp.members.find((m) => normalizeEmail(m.email) === meKey);
+          if (mem) mem.status = body.action === "accept" ? "joined" : "declined";
+        }
+        return sendJson(res, 200, { ok: true, message: trMsg(req, "actionSuccess", {}, parsedUrl, body) });
+      }
+
+      if (path === "/api/groups/invite") {
+        const grp = socialStore.groups.get(Number(body.groupId));
+        const list = Array.isArray(body.emails) ? body.emails : parseIdentifierList(body.emails);
+        if (grp) {
+          for (const rawIdent of list) {
+            const clean = String(rawIdent || "").trim();
+            if (!clean) continue;
+            const found = await findUserByEmailOrNickname(clean);
+            const invEmail = found ? normalizeEmail(found.email) : normalizeEmail(clean);
+            if (!grp.members.some((m) => normalizeEmail(m.email) === invEmail)) {
+              grp.members.push({
+                email: invEmail,
+                short_name: found ? getPublicName(found) : clean,
+                status: "invited",
+                invited_by: meKey,
+              });
+            }
+          }
+        }
+        return sendJson(res, 200, { ok: true, message: trMsg(req, "actionSuccess", {}, parsedUrl, body) });
+      }
+
+      const groupName = String(body.name || "").trim();
+      if (!groupName) {
+        return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
+      }
+      const groupId = socialStore.nextGroupId++;
+      const members = [
+        {
+          email: meKey,
+          short_name: meKey.split("@")[0] || meKey,
+          status: "joined",
+          invited_by: meKey,
+        },
+      ];
+      for (const rawMem of parseIdentifierList(body.members)) {
+        const found = await findUserByEmailOrNickname(rawMem);
+        const mEmail = found ? normalizeEmail(found.email) : normalizeEmail(rawMem);
+        if (!members.some((m) => normalizeEmail(m.email) === mEmail)) {
+          members.push({
+            email: mEmail,
+            short_name: found ? getPublicName(found) : rawMem,
+            status: "invited",
+            invited_by: meKey,
+          });
+        }
+      }
+      const grp = { group_id: groupId, group_name: groupName, owner_email: meKey, members };
+      socialStore.groups.set(groupId, grp);
+      return sendJson(res, 201, {
+        ok: true,
+        group: grp,
+        message: trMsg(req, "groupCreated", {}, parsedUrl, body),
+      });
+    }
+  }
+
+  const avatarMatch = path.match(/^\/api\/users\/(\d+)\/avatar$/);
+  if (req.method === "GET" && avatarMatch) {
+    const userId = Number(avatarMatch[1]);
+    try {
+      const { rows } = await pool.query("SELECT * FROM users WHERE id = $1 LIMIT 1", [userId]);
+      const rawAvatar = rows[0]?.avatar || rows[0]?.avatar_url || "";
+      if (rawAvatar.startsWith("data:image/")) {
+        const commaIdx = rawAvatar.indexOf(",");
+        const mimeMatch = rawAvatar.slice(5, commaIdx).match(/^([^;]+)/);
+        const mime = mimeMatch ? mimeMatch[1] : "image/png";
+        const buf = Buffer.from(rawAvatar.slice(commaIdx + 1), "base64");
+        res.writeHead(200, { "Content-Type": mime });
+        return res.end(buf);
+      }
+      if (/^https?:\/\//i.test(rawAvatar)) {
+        res.writeHead(302, { Location: rawAvatar });
+        return res.end();
+      }
+    } catch {
+      // fallback below
+    }
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("No avatar");
+  }
+  
   if (path.startsWith("/api/games/")) {
     try {
       const handled = await handleGamesApi({

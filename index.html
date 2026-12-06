@@ -150,6 +150,8 @@
       <button type="button" class="lang-btn" data-lang="de" onclick="setAuthLang('de')">DE</button>
       <button type="button" class="lang-btn" data-lang="fr" onclick="setAuthLang('fr')">FR</button>
       <button type="button" class="lang-btn" data-lang="es" onclick="setAuthLang('es')">ES</button>
+      <button type="button" class="lang-btn" data-lang="it" onclick="setAuthLang('it')">IT</button>
+      <button type="button" class="lang-btn" data-lang="pt" onclick="setAuthLang('pt')">PT</button>
     </div>
 
     <div class="auth-card">
@@ -265,8 +267,39 @@
         signupSuccess: "Registro completado, redirigiendo...",
         requestFailed: "La solicitud fallo.",
       },
+      it: {
+        tabLogin: "Accedi",
+        tabSignup: "Registrati",
+        loginSubtitle: "Accedi con la tua e-mail e password.",
+        signupSubtitle: "Crea un nuovo account e inizia subito.",
+        emailLabel: "E-mail",
+        passwordLabel: "Password",
+        nicknameLabel: "Nickname (Opzionale)",
+        nicknamePlaceholder: "Es. Giocatore1",
+        passwordHint: "Almeno 6 caratteri",
+        submitLogin: "Accedi",
+        submitSignup: "Registrati",
+        shortPassword: "La password deve contenere almeno 6 caratteri.",
+        signupSuccess: "Registrazione completata, reindirizzamento...",
+        requestFailed: "Richiesta non riuscita.",
+      },
+      pt: {
+        tabLogin: "Entrar",
+        tabSignup: "Cadastrar",
+        loginSubtitle: "Entre com seu e-mail e senha.",
+        signupSubtitle: "Crie uma nova conta e comece agora.",
+        emailLabel: "E-mail",
+        passwordLabel: "Senha",
+        nicknameLabel: "Apelido (Opcional)",
+        nicknamePlaceholder: "Ex. Jogador1",
+        passwordHint: "Pelo menos 6 caracteres",
+        submitLogin: "Entrar",
+        submitSignup: "Cadastrar",
+        shortPassword: "A senha deve ter pelo menos 6 caracteres.",
+        signupSuccess: "Cadastro concluido, redirecionando...",
+        requestFailed: "A solicitacao falhou.",
+      },
     };
-
     const SUPPORTED_LANGS = Object.keys(AUTH_I18N);
     let authMode = "login";
 
