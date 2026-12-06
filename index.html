@@ -3,825 +3,388 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Salomanje — Login</title>
+  <title>Salomanje — Login / Sign Up</title>
   <style>
     :root {
-      --bg: #070c18;
-      --surface: rgba(13, 22, 42, 0.86);
-      --surface-elevated: rgba(18, 30, 56, 0.94);
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-2: #2dd4bf;
-      --gold: #fbbf24;
-      --danger: #f87171;
-      --success: #4ade80;
-      --border: rgba(255, 255, 255, 0.11);
-      --input-bg: rgba(7, 12, 24, 0.75);
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+      --accent: #22d3ee;
+      --accent-text: #04131c;
+      --error: #f87171;
+      --success: #34d399;
     }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
+    *, *::before, *::after { box-sizing: border-box; }
     body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background:
-        radial-gradient(circle at 18% 12%, rgba(45, 212, 191, 0.14), transparent 42%),
-        radial-gradient(circle at 82% 18%, rgba(56, 189, 248, 0.16), transparent 45%),
-        radial-gradient(circle at 50% 88%, rgba(251, 191, 36, 0.08), transparent 48%),
-        var(--bg);
-      color: var(--text);
+      margin: 0;
       min-height: 100vh;
       display: flex;
-      flex-direction: column;
-    }
-
-    .topbar {
-      width: 100%;
-      display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 18px 28px;
-      border-bottom: 1px solid var(--border);
-      background: rgba(7, 12, 24, 0.72);
-      backdrop-filter: blur(12px);
-    }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      text-decoration: none;
+      justify-content: center;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 60%);
       color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 20px;
     }
-
-    .brand-mark {
-      width: 40px;
-      height: 40px;
-      flex-shrink: 0;
-      filter: drop-shadow(0 6px 18px rgba(56, 189, 248, 0.25));
-    }
-
-    .brand-name {
-      font-size: 1.25rem;
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      background: linear-gradient(120deg, #ffffff 15%, #7dd3fc 65%, #5eead4 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .landing-main {
-      flex: 1;
+    .auth-wrapper {
       width: 100%;
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 40px 24px;
-      display: grid;
-      grid-template-columns: 1.05fr 0.95fr;
-      gap: 44px;
-      align-items: center;
+      max-width: 420px;
     }
-
-    .hero-panel {
+    .lang-bar {
       display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 20px;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-bottom: 10px;
     }
-
-    .hero-logo-card {
-      display: inline-flex;
-      align-items: center;
-      gap: 16px;
-      padding: 14px 20px;
-      border-radius: 18px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
-    }
-
-    .hero-logo-title {
-      font-size: 1.65rem;
-      font-weight: 800;
-      letter-spacing: 0.05em;
-      color: #ffffff;
-    }
-
-    .hero-headline {
-      font-size: clamp(2.1rem, 4vw, 3.1rem);
-      line-height: 1.12;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      max-width: 16ch;
-    }
-
-    .hero-sub {
+    .lang-btn {
+      background: rgba(17, 24, 39, 0.85);
       color: var(--muted);
-      font-size: 1.02rem;
-      line-height: 1.6;
-      max-width: 44ch;
-    }
-
-    .auth-card {
-      background: var(--surface-elevated);
       border: 1px solid var(--border);
-      border-radius: 22px;
-      padding: 32px;
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.5);
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-
-    .auth-header h1 {
-      font-size: 1.5rem;
-      font-weight: 700;
-      margin-bottom: 6px;
-    }
-
-    .auth-header p {
-      color: var(--muted);
-      font-size: 0.92rem;
-      line-height: 1.45;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-
-    .field label {
-      font-size: 0.86rem;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
       font-weight: 600;
-      color: #cbd5e1;
+      cursor: pointer;
     }
-
-    .field input {
-      width: 100%;
-      padding: 12px 14px;
-      border-radius: 11px;
-      border: 1px solid var(--border);
-      background: var(--input-bg);
-      color: var(--text);
-      font-size: 0.96rem;
-      outline: none;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    .field input:focus {
+    .lang-btn.active {
+      color: var(--accent-text);
+      background: var(--accent);
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
     }
-
-    .form-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .remember-wrap {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.88rem;
-      color: #cbd5e1;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .remember-wrap input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-
-    .link-btn {
-      background: none;
-      border: none;
-      color: #7dd3fc;
-      font-size: 0.86rem;
-      font-weight: 600;
-      cursor: pointer;
-      padding: 0;
-    }
-
-    .link-btn:hover {
-      text-decoration: underline;
-    }
-
-    .btn-login {
-      width: 100%;
-      padding: 13px 18px;
-      border: none;
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      color: #04101d;
-      font-size: 1rem;
-      font-weight: 800;
-      cursor: pointer;
-      transition: transform 0.12s ease, opacity 0.15s ease;
-    }
-
-    .btn-login:hover {
-      transform: translateY(-1px);
-    }
-
-    .btn-login:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-      transform: none;
-    }
-
-    .btn-secondary {
-      width: 100%;
-      padding: 11px 16px;
-      border-radius: 11px;
+    .auth-card {
+      background: rgba(17, 24, 39, 0.94);
       border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text);
-      font-size: 0.92rem;
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #0b1120;
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+    .auth-tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 14px;
       font-weight: 600;
       cursor: pointer;
     }
-
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.11);
+    .auth-tab.active {
+      background: var(--accent);
+      color: var(--accent-text);
     }
-
-    .reset-box {
-      border-top: 1px solid var(--border);
-      padding-top: 16px;
-      display: none;
-      flex-direction: column;
-      gap: 12px;
+    h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
     }
-
-    .reset-box.open {
-      display: flex;
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 14px;
     }
-
-    .reset-title {
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: #e2e8f0;
+    .field {
+      margin-bottom: 14px;
     }
-
-    .dev-token-box {
-      background: rgba(251, 191, 36, 0.12);
-      border: 1px solid rgba(251, 191, 36, 0.35);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 0.82rem;
-      color: #fde68a;
-      word-break: break-all;
-      display: none;
-    }
-
-    .dev-token-box.visible {
+    label {
       display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #e5e7eb;
     }
-
-    .feedback {
+    input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid #374151;
+      background: #0b1120;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus {
+      border-color: var(--accent);
+    }
+    .submit-btn {
+      width: 100%;
+      margin-top: 6px;
+      padding: 12px;
+      border: 0;
+      border-radius: 11px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .submit-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    .msg {
+      margin-top: 14px;
       min-height: 20px;
-      font-size: 0.88rem;
-      line-height: 1.4;
+      font-size: 13px;
+      color: var(--error);
     }
-
-    .feedback.error {
-      color: var(--danger);
-    }
-
-    .feedback.success {
+    .msg.ok {
       color: var(--success);
-    }
-
-    @media (max-width: 900px) {
-      .landing-main {
-        grid-template-columns: 1fr;
-        gap: 28px;
-        padding-top: 28px;
-      }
-
-      .hero-headline {
-        max-width: none;
-      }
-    }
-
-    @media (max-width: 520px) {
-      .topbar {
-        padding: 14px 16px;
-      }
-
-      .auth-card {
-        padding: 24px 20px;
-      }
     }
   </style>
 </head>
 <body>
-  <script src="/i18n.js"></script>
+  <div class="auth-wrapper">
+    <div class="lang-bar" aria-label="Language switcher">
+      <button type="button" class="lang-btn" data-lang="tr" onclick="setAuthLang('tr')">TR</button>
+      <button type="button" class="lang-btn" data-lang="en" onclick="setAuthLang('en')">EN</button>
+      <button type="button" class="lang-btn" data-lang="de" onclick="setAuthLang('de')">DE</button>
+      <button type="button" class="lang-btn" data-lang="fr" onclick="setAuthLang('fr')">FR</button>
+      <button type="button" class="lang-btn" data-lang="es" onclick="setAuthLang('es')">ES</button>
+    </div>
 
-  <header class="topbar">
-    <a class="brand" href="/index.html" aria-label="Salomanje">
-      <svg class="brand-mark" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <linearGradient id="salomanjeGrad" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#38bdf8" />
-            <stop offset="55%" stop-color="#2dd4bf" />
-            <stop offset="100%" stop-color="#fbbf24" />
-          </linearGradient>
-        </defs>
-        <rect x="4" y="4" width="40" height="40" rx="12" fill="rgba(15, 23, 42, 0.9)" stroke="url(#salomanjeGrad)" stroke-width="2" />
-        <path d="M31.5 15.5C30.2 13.5 27.6 12.5 24.2 12.5C19.6 12.5 16.8 14.7 16.8 17.8C16.8 20.8 19.4 22.2 24.4 23.3C29.6 24.4 32.5 26.2 32.5 29.9C32.5 33.6 29.1 36 24 36C19.6 36 16.3 34.4 14.5 31.6" stroke="url(#salomanjeGrad)" stroke-width="3.2" stroke-linecap="round" />
-        <circle cx="24" cy="24" r="2.2" fill="#fbbf24" />
-      </svg>
-      <span class="brand-name">SALOMANJE</span>
-    </a>
-
-    <div id="langSelectWrap"></div>
-  </header>
-
-  <main class="landing-main">
-    <section class="hero-panel">
-      <div class="hero-logo-card">
-        <svg width="46" height="46" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <defs>
-            <linearGradient id="salomanjeHeroGrad" x1="5" y1="5" x2="43" y2="43" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#38bdf8" />
-              <stop offset="55%" stop-color="#2dd4bf" />
-              <stop offset="100%" stop-color="#fbbf24" />
-            </linearGradient>
-          </defs>
-          <rect x="4" y="4" width="40" height="40" rx="13" fill="#0b1326" stroke="url(#salomanjeHeroGrad)" stroke-width="2.2" />
-          <path d="M31.5 15.5C30.2 13.5 27.6 12.5 24.2 12.5C19.6 12.5 16.8 14.7 16.8 17.8C16.8 20.8 19.4 22.2 24.4 23.3C29.6 24.4 32.5 26.2 32.5 29.9C32.5 33.6 29.1 36 24 36C19.6 36 16.3 34.4 14.5 31.6" stroke="url(#salomanjeHeroGrad)" stroke-width="3.3" stroke-linecap="round" />
-          <path d="M24 8.5L26 11L24 13.5L22 11L24 8.5Z" fill="#fbbf24" />
-        </svg>
-        <span class="hero-logo-title">Salomanje</span>
+    <div class="auth-card">
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="tabLoginBtn" class="auth-tab active" onclick="setAuthMode('login')">Login</button>
+        <button type="button" id="tabSignupBtn" class="auth-tab" onclick="setAuthMode('signup')">Sign Up</button>
       </div>
 
-      <h1 id="heroHeadline" class="hero-headline">Masana geç, oyununa başla.</h1>
-      <p id="heroSubtitle" class="hero-sub">
-        Hesabına giriş yap; masalarını, arkadaşlarını ve gruplarını tek yerden yönet.
-      </p>
-    </section>
+      <h1 id="authTitle">Login</h1>
+      <p id="authSubtitle" class="subtitle"></p>
 
-    <section class="auth-card" aria-label="Login">
-      <div class="auth-header">
-        <h1 id="loginTitle">Login</h1>
-        <p id="loginSubtitle">E-posta adresin ve şifrenle oturum aç.</p>
-      </div>
-
-      <form id="loginForm" novalidate style="display:flex;flex-direction:column;gap:16px;">
+      <form id="authForm" onsubmit="handleAuthSubmit(event)">
         <div class="field">
-          <label id="emailLabel" for="emailInput">E-posta</label>
-          <input
-            id="emailInput"
-            name="email"
-            type="email"
-            placeholder="ornek@alanadi.com"
-            autocomplete="email"
-            required
-          />
+          <label id="lblEmail" for="authEmail"></label>
+          <input id="authEmail" type="email" required autocomplete="email" placeholder="name@example.com" />
+        </div>
+
+        <div id="nicknameGroup" class="field" style="display: none;">
+          <label id="lblNickname" for="authNickname"></label>
+          <input id="authNickname" type="text" maxlength="32" autocomplete="nickname" />
         </div>
 
         <div class="field">
-          <label id="passwordLabel" for="passwordInput">Şifre</label>
-          <input
-            id="passwordInput"
-            name="password"
-            type="password"
-            placeholder="En az 4 karakter"
-            autocomplete="current-password"
-            required
-          />
+          <label id="lblPassword" for="authPassword"></label>
+          <input id="authPassword" type="password" required minlength="6" autocomplete="current-password" />
         </div>
 
-        <div class="form-meta">
-          <label class="remember-wrap" for="rememberMeInput">
-            <input id="rememberMeInput" name="rememberMe" type="checkbox" />
-            <span id="rememberMeLabel">Beni Hatırla</span>
-          </label>
-
-          <button id="toggleResetBtn" type="button" class="link-btn">Şifremi Unuttum</button>
-        </div>
-
-        <button id="loginSubmitBtn" type="submit" class="btn-login">Login</button>
+        <button type="submit" id="authSubmitBtn" class="submit-btn"></button>
+        <div id="authMessage" class="msg" role="alert"></div>
       </form>
-
-      <div id="resetBox" class="reset-box">
-        <div id="resetBoxTitle" class="reset-title">Şifre Sıfırlama</div>
-
-        <div class="field">
-          <label id="resetCodeLabel" for="resetTokenInput">Sıfırlama Kodu</label>
-          <input
-            id="resetTokenInput"
-            type="text"
-            placeholder="Gelen sıfırlama kodunu gir"
-            autocomplete="one-time-code"
-          />
-        </div>
-
-        <div class="field">
-          <label id="newPasswordLabel" for="newPasswordInput">Yeni Şifre</label>
-          <input
-            id="newPasswordInput"
-            type="password"
-            placeholder="Yeni şifre (en az 4 karakter)"
-            autocomplete="new-password"
-          />
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <button id="sendResetCodeBtn" type="button" class="btn-secondary">Kod Gönder</button>
-          <button id="applyResetBtn" type="button" class="btn-secondary">Şifreyi Güncelle</button>
-        </div>
-
-        <div id="devTokenBox" class="dev-token-box"></div>
-      </div>
-
-      <div id="authFeedback" class="feedback" role="status"></div>
-    </section>
-  </main>
+    </div>
+  </div>
 
   <script>
-    const REMEMBER_EMAIL_KEY = "salomanje_remembered_email";
-
     const AUTH_I18N = {
       tr: {
-        pageTitle: "Salomanje — Login",
-        heroHeadline: "Masana geç, oyununa başla.",
-        heroSubtitle: "Hesabına giriş yap; masalarını, arkadaşlarını ve gruplarını tek yerden yönet.",
-        loginTitle: "Login",
+        tabLogin: "Giriş Yap",
+        tabSignup: "Kayıt Ol",
         loginSubtitle: "E-posta adresin ve şifrenle oturum aç.",
+        signupSubtitle: "Yeni hesap oluştur ve hemen başla.",
         emailLabel: "E-posta",
-        emailPlaceholder: "ornek@alanadi.com",
         passwordLabel: "Şifre",
-        passwordPlaceholder: "En az 4 karakter",
-        rememberMe: "Beni Hatırla",
-        forgotPassword: "Şifremi Unuttum",
-        loginBtn: "Login",
-        loggingIn: "Giriş yapılıyor...",
-        resetBoxTitle: "Şifre Sıfırlama",
-        resetCodeLabel: "Sıfırlama Kodu",
-        resetCodePlaceholder: "Gelen sıfırlama kodunu gir",
-        newPasswordLabel: "Yeni Şifre",
-        newPasswordPlaceholder: "Yeni şifre (en az 4 karakter)",
-        sendCodeBtn: "Kod Gönder",
-        updatePasswordBtn: "Şifreyi Güncelle",
-        errInvalidEmail: "Lütfen geçerli bir e-posta adresi girin.",
-        errShortPassword: "Şifre en az 4 karakter olmalıdır.",
-        errNetwork: "Sunucuya bağlanılamadı.",
-        errMissingTokenOrPw: "Sıfırlama kodu ve en az 4 karakterli yeni şifre girin.",
-        devCodePrefix: "Test Kodu: ",
-        devLinkPrefix: "Bağlantı: ",
+        nicknameLabel: "Kullanıcı Adı (İsteğe bağlı)",
+        nicknamePlaceholder: "Örn: Oyuncu1",
+        passwordHint: "En az 6 karakter",
+        submitLogin: "Giriş Yap",
+        submitSignup: "Kayıt Ol",
+        shortPassword: "Şifre en az 6 karakter olmalıdır.",
+        signupSuccess: "Kayıt başarılı, yönlendiriliyor...",
+        requestFailed: "İşlem başarısız oldu.",
       },
       en: {
-        pageTitle: "Salomanje — Login",
-        heroHeadline: "Take your seat, start playing.",
-        heroSubtitle: "Sign in to manage your tables, friends, and groups in one place.",
-        loginTitle: "Login",
-        loginSubtitle: "Sign in with your email address and password.",
+        tabLogin: "Login",
+        tabSignup: "Sign Up",
+        loginSubtitle: "Sign in with your email and password.",
+        signupSubtitle: "Create a new account and get started.",
         emailLabel: "Email",
-        emailPlaceholder: "name@domain.com",
         passwordLabel: "Password",
-        passwordPlaceholder: "At least 4 characters",
-        rememberMe: "Remember me",
-        forgotPassword: "Forgot password",
-        loginBtn: "Login",
-        loggingIn: "Signing in...",
-        resetBoxTitle: "Reset Password",
-        resetCodeLabel: "Reset Code",
-        resetCodePlaceholder: "Enter your reset code",
-        newPasswordLabel: "New Password",
-        newPasswordPlaceholder: "New password (at least 4 characters)",
-        sendCodeBtn: "Send Code",
-        updatePasswordBtn: "Update Password",
-        errInvalidEmail: "Please enter a valid email address.",
-        errShortPassword: "Password must be at least 4 characters.",
-        errNetwork: "Could not connect to server.",
-        errMissingTokenOrPw: "Enter a reset code and a new password (at least 4 characters).",
-        devCodePrefix: "Test Code: ",
-        devLinkPrefix: "Link: ",
+        nicknameLabel: "Nickname (Optional)",
+        nicknamePlaceholder: "e.g. Player1",
+        passwordHint: "At least 6 characters",
+        submitLogin: "Login",
+        submitSignup: "Sign Up",
+        shortPassword: "Password must be at least 6 characters.",
+        signupSuccess: "Registration successful, redirecting...",
+        requestFailed: "Request failed.",
       },
       de: {
-        pageTitle: "Salomanje — Login",
-        heroHeadline: "Nimm Platz, starte dein Spiel.",
-        heroSubtitle: "Melde dich an, um Tische, Freunde und Gruppen zentral zu verwalten.",
-        loginTitle: "Login",
-        loginSubtitle: "Melde dich mit E-Mail-Adresse und Passwort an.",
+        tabLogin: "Anmelden",
+        tabSignup: "Registrieren",
+        loginSubtitle: "Melde dich mit deiner E-Mail-Adresse und deinem Passwort an.",
+        signupSubtitle: "Erstelle ein neues Konto und starte sofort.",
         emailLabel: "E-Mail",
-        emailPlaceholder: "name@domain.de",
         passwordLabel: "Passwort",
-        passwordPlaceholder: "Mindestens 4 Zeichen",
-        rememberMe: "Angemeldet bleiben",
-        forgotPassword: "Passwort vergessen",
-        loginBtn: "Login",
-        loggingIn: "Anmeldung läuft...",
-        resetBoxTitle: "Passwort zurücksetzen",
-        resetCodeLabel: "Reset-Code",
-        resetCodePlaceholder: "Code eingeben",
-        newPasswordLabel: "Neues Passwort",
-        newPasswordPlaceholder: "Neues Passwort (mind. 4 Zeichen)",
-        sendCodeBtn: "Code senden",
-        updatePasswordBtn: "Passwort speichern",
-        errInvalidEmail: "Bitte gib eine gültige E-Mail-Adresse ein.",
-        errShortPassword: "Das Passwort muss mindestens 4 Zeichen lang sein.",
-        errNetwork: "Verbindung zum Server fehlgeschlagen.",
-        errMissingTokenOrPw: "Code und neues Passwort (mind. 4 Zeichen) eingeben.",
-        devCodePrefix: "Testcode: ",
-        devLinkPrefix: "Link: ",
-      },
-      it: {
-        pageTitle: "Salomanje — Login",
-        heroHeadline: "Prendi posto, inizia a giocare.",
-        heroSubtitle: "Accedi per gestire tavoli, amici e gruppi in un unico posto.",
-        loginTitle: "Login",
-        loginSubtitle: "Accedi con il tuo indirizzo email e la password.",
-        emailLabel: "Email",
-        emailPlaceholder: "nome@dominio.it",
-        passwordLabel: "Password",
-        passwordPlaceholder: "Almeno 4 caratteri",
-        rememberMe: "Ricordami",
-        forgotPassword: "Password dimenticata",
-        loginBtn: "Login",
-        loggingIn: "Accesso in corso...",
-        resetBoxTitle: "Reimposta password",
-        resetCodeLabel: "Codice di ripristino",
-        resetCodePlaceholder: "Inserisci il codice",
-        newPasswordLabel: "Nuova password",
-        newPasswordPlaceholder: "Nuova password (min. 4 caratteri)",
-        sendCodeBtn: "Invia codice",
-        updatePasswordBtn: "Aggiorna password",
-        errInvalidEmail: "Inserisci un indirizzo email valido.",
-        errShortPassword: "La password deve contenere almeno 4 caratteri.",
-        errNetwork: "Impossibile connettersi al server.",
-        errMissingTokenOrPw: "Inserisci codice e nuova password (min. 4 caratteri).",
-        devCodePrefix: "Codice test: ",
-        devLinkPrefix: "Link: ",
-      },
-      pt: {
-        pageTitle: "Salomanje — Login",
-        heroHeadline: "Sente-se à mesa, comece a jogar.",
-        heroSubtitle: "Entre para gerenciar mesas, amigos e grupos em um só lugar.",
-        loginTitle: "Login",
-        loginSubtitle: "Entre com seu e-mail e senha.",
-        emailLabel: "E-mail",
-        emailPlaceholder: "nome@dominio.com",
-        passwordLabel: "Senha",
-        passwordPlaceholder: "Pelo menos 4 caracteres",
-        rememberMe: "Lembrar de mim",
-        forgotPassword: "Esqueci a senha",
-        loginBtn: "Login",
-        loggingIn: "Entrando...",
-        resetBoxTitle: "Redefinir senha",
-        resetCodeLabel: "Código de recuperação",
-        resetCodePlaceholder: "Digite o código recebido",
-        newPasswordLabel: "Nova senha",
-        newPasswordPlaceholder: "Nova senha (mín. 4 caracteres)",
-        sendCodeBtn: "Enviar código",
-        updatePasswordBtn: "Atualizar senha",
-        errInvalidEmail: "Digite um endereço de e-mail válido.",
-        errShortPassword: "A senha deve ter pelo menos 4 caracteres.",
-        errNetwork: "Não foi possível conectar ao servidor.",
-        errMissingTokenOrPw: "Informe o código e a nova senha (mín. 4 caracteres).",
-        devCodePrefix: "Código teste: ",
-        devLinkPrefix: "Link: ",
+        nicknameLabel: "Spitzname (Optional)",
+        nicknamePlaceholder: "z. B. Spieler1",
+        passwordHint: "Mindestens 6 Zeichen",
+        submitLogin: "Anmelden",
+        submitSignup: "Registrieren",
+        shortPassword: "Das Passwort muss mindestens 6 Zeichen lang sein.",
+        signupSuccess: "Registrierung erfolgreich, Weiterleitung...",
+        requestFailed: "Anfrage fehlgeschlagen.",
       },
       fr: {
-        pageTitle: "Salomanje — Login",
-        heroHeadline: "Prenez place, lancez la partie.",
-        heroSubtitle: "Connectez-vous pour gérer vos tables, amis et groupes au même endroit.",
-        loginTitle: "Login",
-        loginSubtitle: "Connectez-vous avec votre adresse e-mail et votre mot de passe.",
+        tabLogin: "Connexion",
+        tabSignup: "Inscription",
+        loginSubtitle: "Connectez-vous avec votre e-mail et votre mot de passe.",
+        signupSubtitle: "Creez un nouveau compte et commencez.",
         emailLabel: "E-mail",
-        emailPlaceholder: "nom@domaine.fr",
         passwordLabel: "Mot de passe",
-        passwordPlaceholder: "Au moins 4 caractères",
-        rememberMe: "Se souvenir de moi",
-        forgotPassword: "Mot de passe oublié",
-        loginBtn: "Login",
-        loggingIn: "Connexion...",
-        resetBoxTitle: "Réinitialiser le mot de passe",
-        resetCodeLabel: "Code de réinitialisation",
-        resetCodePlaceholder: "Saisissez le code reçu",
-        newPasswordLabel: "Nouveau mot de passe",
-        newPasswordPlaceholder: "Nouveau mot de passe (4 car. min.)",
-        sendCodeBtn: "Envoyer le code",
-        updatePasswordBtn: "Mettre à jour",
-        errInvalidEmail: "Veuillez saisir une adresse e-mail valide.",
-        errShortPassword: "Le mot de passe doit contenir au moins 4 caractères.",
-        errNetwork: "Impossible de se connecter au serveur.",
-        errMissingTokenOrPw: "Saisissez le code et un nouveau mot de passe (4 car. min.).",
-        devCodePrefix: "Code test : ",
-        devLinkPrefix: "Lien : ",
+        nicknameLabel: "Pseudo (Optionnel)",
+        nicknamePlaceholder: "Ex. Joueur1",
+        passwordHint: "Au moins 6 caracteres",
+        submitLogin: "Connexion",
+        submitSignup: "Inscription",
+        shortPassword: "Le mot de passe doit contenir au moins 6 caracteres.",
+        signupSuccess: "Inscription reussie, redirection...",
+        requestFailed: "La requete a echoue.",
+      },
+      es: {
+        tabLogin: "Iniciar sesion",
+        tabSignup: "Registrarse",
+        loginSubtitle: "Inicia sesion con tu correo electronico y contrasena.",
+        signupSubtitle: "Crea una cuenta nueva y empieza ya.",
+        emailLabel: "Correo electronico",
+        passwordLabel: "Contrasena",
+        nicknameLabel: "Apodo (Opcional)",
+        nicknamePlaceholder: "Ej. Jugador1",
+        passwordHint: "Al menos 6 caracteres",
+        submitLogin: "Iniciar sesion",
+        submitSignup: "Registrarse",
+        shortPassword: "La contrasena debe tener al menos 6 caracteres.",
+        signupSuccess: "Registro completado, redirigiendo...",
+        requestFailed: "La solicitud fallo.",
       },
     };
 
-    function ta(key) {
-      const lang = window.SalomanjeI18N ? window.SalomanjeI18N.getLang() : "tr";
-      return (AUTH_I18N[lang] && AUTH_I18N[lang][key]) || AUTH_I18N.tr[key] || key;
+    const SUPPORTED_LANGS = Object.keys(AUTH_I18N);
+    let authMode = "login";
+
+    function resolveInitialLang() {
+      const urlLang = new URLSearchParams(window.location.search).get("lang");
+      const raw =
+        urlLang ||
+        (window.I18N && (window.I18N.lang || window.I18N.currentLang)) ||
+        localStorage.getItem("lang") ||
+        localStorage.getItem("salomanje_lang") ||
+        navigator.language ||
+        "tr";
+      const code = String(raw).toLowerCase().slice(0, 2);
+      return SUPPORTED_LANGS.includes(code) ? code : "en";
     }
 
-    const emailInput = document.getElementById("emailInput");
-    const passwordInput = document.getElementById("passwordInput");
-    const rememberMeInput = document.getElementById("rememberMeInput");
-    const loginForm = document.getElementById("loginForm");
-    const loginSubmitBtn = document.getElementById("loginSubmitBtn");
-    const toggleResetBtn = document.getElementById("toggleResetBtn");
-    const resetBox = document.getElementById("resetBox");
-    const resetTokenInput = document.getElementById("resetTokenInput");
-    const newPasswordInput = document.getElementById("newPasswordInput");
-    const sendResetCodeBtn = document.getElementById("sendResetCodeBtn");
-    const applyResetBtn = document.getElementById("applyResetBtn");
-    const devTokenBox = document.getElementById("devTokenBox");
-    const authFeedback = document.getElementById("authFeedback");
+    let currentLang = resolveInitialLang();
 
-    function setFeedback(msg, type = "") {
-      authFeedback.textContent = msg || "";
-      authFeedback.className = type ? `feedback ${type}` : "feedback";
+    function tAuth(key) {
+      return (AUTH_I18N[currentLang] && AUTH_I18N[currentLang][key]) || AUTH_I18N.en[key] || key;
     }
 
-    function applyAuthLanguage() {
-      document.title = ta("pageTitle");
-      document.getElementById("heroHeadline").textContent = ta("heroHeadline");
-      document.getElementById("heroSubtitle").textContent = ta("heroSubtitle");
-      document.getElementById("loginTitle").textContent = ta("loginTitle");
-      document.getElementById("loginSubtitle").textContent = ta("loginSubtitle");
-      document.getElementById("emailLabel").textContent = ta("emailLabel");
-      emailInput.placeholder = ta("emailPlaceholder");
-      document.getElementById("passwordLabel").textContent = ta("passwordLabel");
-      passwordInput.placeholder = ta("passwordPlaceholder");
-      document.getElementById("rememberMeLabel").textContent = ta("rememberMe");
-      toggleResetBtn.textContent = ta("forgotPassword");
-      if (!loginSubmitBtn.disabled) {
-        loginSubmitBtn.textContent = ta("loginBtn");
-      }
-      document.getElementById("resetBoxTitle").textContent = ta("resetBoxTitle");
-      document.getElementById("resetCodeLabel").textContent = ta("resetCodeLabel");
-      resetTokenInput.placeholder = ta("resetCodePlaceholder");
-      document.getElementById("newPasswordLabel").textContent = ta("newPasswordLabel");
-      newPasswordInput.placeholder = ta("newPasswordPlaceholder");
-      sendResetCodeBtn.textContent = ta("sendCodeBtn");
-      applyResetBtn.textContent = ta("updatePasswordBtn");
+    function setAuthLang(lang) {
+      const code = String(lang || "").toLowerCase().slice(0, 2);
+      currentLang = SUPPORTED_LANGS.includes(code) ? code : "en";
+      localStorage.setItem("lang", currentLang);
+      localStorage.setItem("salomanje_lang", currentLang);
+      document.documentElement.lang = currentLang;
+      applyAuthTexts();
     }
 
-    window.SalomanjeI18N.renderLangSelect(
-      document.getElementById("langSelectWrap"),
-      () => applyAuthLanguage()
-    );
+    function applyAuthTexts() {
+      const isSignup = authMode === "signup";
+      document.querySelectorAll(".lang-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.lang === currentLang);
+      });
 
-    const savedEmail = localStorage.getItem(REMEMBER_EMAIL_KEY);
-    if (savedEmail) {
-      emailInput.value = savedEmail;
-      rememberMeInput.checked = true;
+      document.getElementById("tabLoginBtn").textContent = tAuth("tabLogin");
+      document.getElementById("tabSignupBtn").textContent = tAuth("tabSignup");
+      document.getElementById("tabLoginBtn").classList.toggle("active", !isSignup);
+      document.getElementById("tabSignupBtn").classList.toggle("active", isSignup);
+
+      document.getElementById("authTitle").textContent = isSignup ? tAuth("tabSignup") : tAuth("tabLogin");
+      document.getElementById("authSubtitle").textContent = isSignup ? tAuth("signupSubtitle") : tAuth("loginSubtitle");
+      document.getElementById("lblEmail").textContent = tAuth("emailLabel");
+      document.getElementById("lblNickname").textContent = tAuth("nicknameLabel");
+      document.getElementById("authNickname").placeholder = tAuth("nicknamePlaceholder");
+      document.getElementById("lblPassword").textContent = tAuth("passwordLabel");
+      document.getElementById("authPassword").placeholder = tAuth("passwordHint");
+      document.getElementById("authPassword").autocomplete = isSignup ? "new-password" : "current-password";
+      document.getElementById("authSubmitBtn").textContent = isSignup ? tAuth("submitSignup") : tAuth("submitLogin");
+      document.getElementById("nicknameGroup").style.display = isSignup ? "block" : "none";
     }
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const tokenFromUrl = urlParams.get("resetToken");
-    if (tokenFromUrl) {
-      resetBox.classList.add("open");
-      resetTokenInput.value = tokenFromUrl;
+    function setAuthMode(mode) {
+      authMode = mode === "signup" ? "signup" : "login";
+      const msgEl = document.getElementById("authMessage");
+      msgEl.textContent = "";
+      msgEl.className = "msg";
+      applyAuthTexts();
     }
 
-    rememberMeInput.addEventListener("change", () => {
-      if (!rememberMeInput.checked) {
-        localStorage.removeItem(REMEMBER_EMAIL_KEY);
-      } else if (emailInput.value.trim()) {
-        localStorage.setItem(REMEMBER_EMAIL_KEY, emailInput.value.trim().toLowerCase());
-      }
-    });
-
-    toggleResetBtn.addEventListener("click", () => {
-      resetBox.classList.toggle("open");
-      setFeedback("");
-    });
-
-    loginForm.addEventListener("submit", async (e) => {
+    async function handleAuthSubmit(e) {
       e.preventDefault();
-      setFeedback("");
+      const msgEl = document.getElementById("authMessage");
+      const submitBtn = document.getElementById("authSubmitBtn");
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const nickname = document.getElementById("authNickname").value.trim();
 
-      const email = emailInput.value.trim().toLowerCase();
-      const password = passwordInput.value;
+      msgEl.textContent = "";
+      msgEl.className = "msg";
 
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-        setFeedback(ta("errInvalidEmail"), "error");
-        emailInput.focus();
+      if (password.length < 6) {
+        msgEl.textContent = tAuth("shortPassword");
         return;
       }
 
-      if (!password || password.length < 4) {
-        setFeedback(ta("errShortPassword"), "error");
-        passwordInput.focus();
-        return;
-      }
+      const endpoint = authMode === "signup" ? "/api/auth/register" : "/api/auth/login";
+      const payload =
+        authMode === "signup"
+          ? { email, password, nickname: nickname || undefined, lang: currentLang }
+          : { email, password, lang: currentLang };
 
-      loginSubmitBtn.disabled = true;
-      loginSubmitBtn.textContent = ta("loggingIn");
-
+      submitBtn.disabled = true;
       try {
-        const res = await fetch("/api/auth/login", {
+        const res = await fetch(endpoint, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
+          headers: {
+            "Content-Type": "application/json",
+            "x-lang": currentLang,
+          },
+          body: JSON.stringify(payload),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
 
         if (!res.ok || !data.ok) {
-          setFeedback(data.message || ta("errNetwork"), "error");
-          loginSubmitBtn.disabled = false;
-          loginSubmitBtn.textContent = ta("loginBtn");
+          msgEl.textContent = data.message || tAuth("requestFailed");
           return;
         }
 
-        if (rememberMeInput.checked) {
-          localStorage.setItem(REMEMBER_EMAIL_KEY, email);
-        } else {
-          localStorage.removeItem(REMEMBER_EMAIL_KEY);
+        if (data.user) {
+          sessionStorage.setItem("projem_user", JSON.stringify(data.user));
+          localStorage.setItem("salomanje_user", JSON.stringify(data.user));
         }
-
-        sessionStorage.setItem("projem_user", JSON.stringify(data.user));
-        setFeedback(data.message || "OK", "success");
-        setTimeout(() => {
-          window.location.replace("/lobby.html");
-        }, 250);
-      } catch {
-        setFeedback(ta("errNetwork"), "error");
-        loginSubmitBtn.disabled = false;
-        loginSubmitBtn.textContent = ta("loginBtn");
+        msgEl.className = "msg ok";
+        msgEl.textContent = authMode === "signup" ? (data.message || tAuth("signupSuccess")) : "";
+        window.location.href = "/lobby.html";
+      } catch (err) {
+        msgEl.textContent = tAuth("requestFailed");
+      } finally {
+        submitBtn.disabled = false;
       }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      setAuthLang(currentLang);
     });
-
-    sendResetCodeBtn.addEventListener("click", async () => {
-      setFeedback("");
-      devTokenBox.classList.remove("visible");
-      devTokenBox.textContent = "";
-
-      const email = emailInput.value.trim().toLowerCase();
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-        setFeedback(ta("errInvalidEmail"), "error");
-        emailInput.focus();
-        return;
-      }
-
-      try {
-        const res = await fetch("/api/auth/forgot-password", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email }),
-        });
-        const data = await res.json();
-        setFeedback(data.message || "", data.ok ? "success" : "error");
-
-        if (data.devResetToken || data.devResetLink) {
-          if (data.devResetToken) resetTokenInput.value = data.devResetToken;
-          const parts = [];
-          if (data.devResetToken) parts.push(`${ta("devCodePrefix")}${data.devResetToken}`);
-          if (data.devResetLink) parts.push(`${ta("devLinkPrefix")}${data.devResetLink}`);
-          devTokenBox.textContent = parts.join(" | ");
-          devTokenBox.classList.add("visible");
-        }
-      } catch {
-        setFeedback(ta("errNetwork"), "error");
-      }
-    });
-
-    applyResetBtn.addEventListener("click", async () => {
-      setFeedback("");
-      const token = resetTokenInput.value.trim();
-      const newPassword = newPasswordInput.value;
-
-      if (!token || !newPassword || newPassword.length < 4) {
-        setFeedback(ta("errMissingTokenOrPw"), "error");
-        return;
-      }
-
-      try {
-        const res = await fetch("/api/auth/reset-password", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token, newPassword }),
-        });
-        const data = await res.json();
-        setFeedback(data.message || "", data.ok ? "success" : "error");
-        if (data.ok) {
-          passwordInput.value = newPassword;
-          newPasswordInput.value = "";
-        }
-      } catch {
-        setFeedback(ta("errNetwork"), "error");
-      }
-    });
-
-    applyAuthLanguage();
   </script>
 </body>
 </html>
