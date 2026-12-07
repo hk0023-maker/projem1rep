@@ -586,14 +586,14 @@
     <div id="userHeader" class="user-header">
       <div class="user-avatar-box" id="userAvatarBox">?</div>
       <div class="user-meta">
-        <span class="user-name" id="userDisplayName">Yükleniyor...</span>
+        <span class="user-name" id="userDisplayName">Giriş Yap...</span>
         <span class="user-chips" id="userChipsText">0 Çip</span>
       </div>
     </div>
 
     <nav class="nav-links">
       <a href="/social.html" class="btn-ghost">Arkadaşlar</a>
-      <a href="/index.html" class="btn-ghost">Profil</a>
+      <button type="button" id="openProfileBtn" class="btn-ghost">Profil</button>
     </nav>
   </header>
 
@@ -982,10 +982,16 @@
       });
     }
 
+    // --- PROFİL FONKSİYONU ---
+    function openProfile() {
+      window.location.href = "/profil.html";
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
       initGameFrames();
       initCreateTableForm();
       document.getElementById("refreshTablesBtn")?.addEventListener("click", loadTables);
+      document.getElementById("openProfileBtn")?.addEventListener("click", openProfile);
       loadSessionUser();
       loadTables();
     });
