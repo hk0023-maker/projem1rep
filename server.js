@@ -803,8 +803,11 @@ async function ensureFriendsTables() {
         nickname: null,
       };
       const title = String(body.name || "Salomanje Masası").trim().slice(0, 60) || "Salomanje Masası";
-      const rawVariant = String(body.variant || "texas").toLowerCase();
-      const gameType = rawVariant.startsWith("zpoker") ? "zpoker" : "texas";
+      const rawGame = String(body.game ?? body.variant ?? body.game_mode ?? "texas").trim().toLowerCase();
+      const gameType = rawGame === "zzpoker" || rawGame.startsWith("zpoker") ? "zpoker" : "texas";
+      const rawDealMode = String(body.deal_mode ?? body.dealMode ?? "").trim().toLowerCase();
+      const dealMode = gameType === "zpoker" ? (rawDealMode === "closed" || rawGame.includes("closed") ? "closed" : "open") : null;
+      const rawVariant = gameType === "zpoker" ? (rawDealMode === "closed" || rawDealMode === "open" ? rawDealMode : rawGame) : rawGame;
       const maxSeats = Math.min(9, Math.max(2, Number(body.max_seats) || 6));
       const startingChips = Math.max(100, Number(body.starting_chips) || 1000);
       const excludedRanks = Array.isArray(body.excluded_ranks) ? body.excluded_ranks.map(Number) : [];
@@ -874,6 +877,7 @@ async function ensureFriendsTables() {
         title,
         game_type: gameType,
         zpoker_submode: rawVariant,
+        deal_mode: dealMode,
         starting_chips: startingChips,
         min_raise: gameType === "zpoker" ? 10 : 20,
         max_seats: maxSeats,
