@@ -706,7 +706,8 @@
       document.getElementById("profileAvatarUrl").value = user.avatar || user.avatar_url || "";
 
       const avatarEl = document.getElementById("headerAvatar");
-      const avatarSrc = user.avatar || user.avatar_url || "";
+      const hasDbAvatar = Boolean(user.has_avatar || user.avatar_data);
+      const avatarSrc = (hasDbAvatar && user.id) ? "/api/users/" + encodeURIComponent(user.id) + "/avatar" : (user.avatar || user.avatar_url || "");
       if (avatarSrc) {
         avatarEl.innerHTML = `<img src="${escapeAttr(avatarSrc)}" alt="avatar" />`;
       } else {

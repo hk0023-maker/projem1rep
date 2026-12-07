@@ -248,6 +248,7 @@ function serializeUser(user) {
     email: user.email,
     nickname: user.nickname || null,
     name: getPublicName(user),
+    has_avatar: Boolean(user.has_avatar || user.avatar_data || avatarVal),
     avatar: avatarVal,
     avatar_url: avatarVal,
   };
