@@ -1281,22 +1281,26 @@ async function ensureFriendsTables() {
   if (req.method === "GET" && avatarMatch) {
     const userId = Number(avatarMatch[1]);
     try {
-      const { rows } = await pool.query("SELECT * FROM users WHERE id = $1 LIMIT 1", [userId]);
-      const rawAvatar = rows[0]?.avatar || rows[0]?.avatar_url || "";
-      if (rawAvatar.startsWith("data:image/")) {
-        const commaIdx = rawAvatar.indexOf(",");
-        const mimeMatch = rawAvatar.slice(5, commaIdx).match(/^([^;]+)/);
-        const mime = mimeMatch ? mimeMatch[1] : "image/png";
-        const buf = Buffer.from(rawAvatar.slice(commaIdx + 1), "base64");
-        res.writeHead(200, { "Content-Type": mime });
-        return res.end(buf);
+      const { rows } = await pool.query(
+        "SELECT avatar_data, avatar_mime FROM users WHERE id = $1 LIMIT 1",
+        [userId]
+      );
+      const row = rows[0];
+      if (row && row.avatar_data) {
+        const buf = Buffer.isBuffer(row.avatar_data)
+          ? row.avatar_data
+          : Buffer.from(row.avatar_data);
+        if (buf.length > 0) {
+          const mime = String(row.avatar_mime || "image/png").trim() || "image/png";
+          res.writeHead(200, {
+            "Content-Type": mime,
+            "Cache-Control": "no-cache",
+          });
+          return res.end(buf);
+        }
       }
-      if (/^https?:\/\//i.test(rawAvatar)) {
-        res.writeHead(302, { Location: rawAvatar });
-        return res.end();
-      }
-    } catch {
-      // fallback below
+    } catch (err) {
+      console.error("Avatar fetch error:", err.message);
     }
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     return res.end("No avatar");
