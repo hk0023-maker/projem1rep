@@ -450,16 +450,195 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  if (path === "/api/friends" && (req.method === "GET" || req.method === "POST")) {
-    if (req.method === "GET") {
-      return sendJson(res, 200, { ok: true, friends: [] });
+async function ensureFriendsTables() {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS friend_requests (
+        id SERIAL PRIMARY KEY,
+        sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        target_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        status VARCHAR(20) NOT NULL DEFAULT 'pending',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (sender_id, target_id)
+      )
+    `);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS user_friends (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (user_id, friend_id)
+      )
+    `);
+  }
+
+  if (
+    path === "/api/friends" ||
+    path === "/api/friends/request" ||
+    path === "/api/friends/respond" ||
+    path === "/api/friends/remove"
+  ) {
+    try {
+      await ensureFriendsTables();
+
+      if (req.method === "GET" && path === "/api/friends") {
+        const email = normalizeEmail(parsedUrl.searchParams.get("email"));
+        const me = await getUserByEmail(email);
+        if (!me) {
+          return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl) });
+        }
+
+        const [friendsRes, incomingRes, outgoingRes] = await Promise.all([
+          pool.query(
+            `SELECT u.id AS friend_id, u.email AS friend_email, u.nickname,
+                    (COALESCE(u.avatar, '') <> '') AS friend_has_avatar
+             FROM user_friends uf
+             JOIN users u ON u.id = uf.friend_id
+             WHERE uf.user_id = $1
+             ORDER BY u.nickname NULLS LAST, u.email ASC`,
+            [me.id]
+          ),
+          pool.query(
+            `SELECT fr.id AS request_id, u.id AS sender_id, u.email AS sender_email, u.nickname,
+                    (COALESCE(u.avatar, '') <> '') AS sender_has_avatar
+             FROM friend_requests fr
+             JOIN users u ON u.id = fr.sender_id
+             WHERE fr.target_id = $1 AND fr.status = 'pending'
+             ORDER BY fr.created_at DESC`,
+            [me.id]
+          ),
+          pool.query(
+            `SELECT fr.id AS request_id, u.id AS target_id, u.email AS target_email, u.nickname,
+                    (COALESCE(u.avatar, '') <> '') AS target_has_avatar
+             FROM friend_requests fr
+             JOIN users u ON u.id = fr.target_id
+             WHERE fr.sender_id = $1 AND fr.status = 'pending'
+             ORDER BY fr.created_at DESC`,
+            [me.id]
+          ),
+        ]);
+
+        const friends = friendsRes.rows.map((r) => {
+          const disp = getPublicName({ email: r.friend_email, nickname: r.nickname });
+          return {
+            friend_id: r.friend_id,
+            friend_email: r.friend_email,
+            email: r.friend_email,
+            nickname: r.nickname,
+            friend_display: disp,
+            friend_short: disp.slice(0, 1).toUpperCase(),
+            friend_has_avatar: Boolean(r.friend_has_avatar),
+          };
+        });
+
+        const incoming = incomingRes.rows.map((r) => {
+          const disp = getPublicName({ email: r.sender_email, nickname: r.nickname });
+          return {
+            request_id: r.request_id,
+            sender_id: r.sender_id,
+            sender_email: r.sender_email,
+            sender_display: disp,
+            sender_short: disp.slice(0, 1).toUpperCase(),
+            sender_has_avatar: Boolean(r.sender_has_avatar),
+          };
+        });
+
+        const outgoing = outgoingRes.rows.map((r) => {
+          const disp = getPublicName({ email: r.target_email, nickname: r.nickname });
+          return {
+            request_id: r.request_id,
+            target_id: r.target_id,
+            target_email: r.target_email,
+            target_display: disp,
+            target_short: disp.slice(0, 1).toUpperCase(),
+            target_has_avatar: Boolean(r.target_has_avatar),
+          };
+        });
+
+        return sendJson(res, 200, { ok: true, friends, incoming, outgoing });
+      }
+
+      if (req.method === "POST") {
+        const body = await readBody(req);
+        const me = await getUserByEmail(normalizeEmail(body.email));
+        if (!me) {
+          return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
+        }
+
+        if (path === "/api/friends/respond") {
+          const reqId = Number(body.requestId);
+          const action = String(body.action || "").toLowerCase();
+          const { rows } = await pool.query(
+            `SELECT * FROM friend_requests WHERE id = $1 AND target_id = $2 AND status = 'pending' LIMIT 1`,
+            [reqId, me.id]
+          );
+          const reqRow = rows[0];
+          if (!reqRow) {
+            return sendJson(res, 404, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
+          }
+
+          if (action === "accept") {
+            await pool.query(`UPDATE friend_requests SET status = 'accepted' WHERE id = $1`, [reqId]);
+            await pool.query(
+              `INSERT INTO user_friends (user_id, friend_id) VALUES ($1, $2), ($2, $1) ON CONFLICT DO NOTHING`,
+              [me.id, reqRow.sender_id]
+            );
+          } else {
+            await pool.query(`DELETE FROM friend_requests WHERE id = $1`, [reqId]);
+          }
+          return sendJson(res, 200, { ok: true, message: trMsg(req, "actionSuccess", {}, parsedUrl, body) });
+        }
+
+        if (path === "/api/friends/remove") {
+          const friendId = Number(body.friendId);
+          await pool.query(
+            `DELETE FROM user_friends WHERE (user_id = $1 AND friend_id = $2) OR (user_id = $2 AND friend_id = $1)`,
+            [me.id, friendId]
+          );
+          return sendJson(res, 200, { ok: true, message: trMsg(req, "actionSuccess", {}, parsedUrl, body) });
+        }
+
+        const rawTarget = String(body.targetEmail || body.target || "").trim();
+        if (!rawTarget) {
+          return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
+        }
+        const target = await findUserByEmailOrNickname(rawTarget);
+        if (!target) {
+          return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
+        }
+        if (Number(target.id) === Number(me.id)) {
+          return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
+        }
+
+        // Eğer karşı taraf zaten bize istek göndermişse otomatik arkadaş yap
+        const reverseRes = await pool.query(
+          `SELECT id FROM friend_requests WHERE sender_id = $1 AND target_id = $2 AND status = 'pending' LIMIT 1`,
+          [target.id, me.id]
+        );
+        if (reverseRes.rows[0]) {
+          await pool.query(`UPDATE friend_requests SET status = 'accepted' WHERE id = $1`, [reverseRes.rows[0].id]);
+          await pool.query(
+            `INSERT INTO user_friends (user_id, friend_id) VALUES ($1, $2), ($2, $1) ON CONFLICT DO NOTHING`,
+            [me.id, target.id]
+          );
+          return sendJson(res, 200, { ok: true, message: trMsg(req, "friendAdded", {}, parsedUrl, body) });
+        }
+
+        await pool.query(
+          `INSERT INTO friend_requests (sender_id, target_id, status)
+           VALUES ($1, $2, 'pending')
+           ON CONFLICT (sender_id, target_id) DO UPDATE SET status = 'pending', created_at = NOW()`,
+          [me.id, target.id]
+        );
+
+        return sendJson(res, 200, { ok: true, message: trMsg(req, "friendAdded", {}, parsedUrl, body) });
+      }
+    } catch (err) {
+      return sendJson(res, 500, {
+        ok: false,
+        message: trMsg(req, "serverError", {}, parsedUrl),
+        detail: err.message,
+      });
     }
-    const body = await readBody(req);
-    const target = String(body.target || "").trim();
-    if (!target) {
-      return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
-    }
-    return sendJson(res, 200, { ok: true, message: trMsg(req, "friendAdded", {}, parsedUrl, body) });
   }
 
   if (path === "/api/groups" && (req.method === "GET" || req.method === "POST")) {

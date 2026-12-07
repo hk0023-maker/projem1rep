@@ -403,16 +403,22 @@
             <label for="friendQuery" id="lblFriendQuery">E-posta veya Kullanıcı Adı</label>
             <input id="friendQuery" type="text" required placeholder="arkadas@mail.com veya nickname" />
           </div>
-          <button type="submit" id="btnAddFriend" class="btn btn-primary">Arkadaş Ekle</button>
+          <button type="submit" id="btnAddFriend" class="btn btn-primary">İstek Gönder</button>
           <div id="friendsMsg" class="toast"></div>
         </form>
+
+        <h2 style="margin-top:20px;">Gelen Arkadaşlık İstekleri</h2>
+        <div id="incomingFriendsList" class="muted">Gelen istek yok.</div>
+
+        <h2 style="margin-top:20px;">Gönderilen İstekler</h2>
+        <div id="outgoingFriendsList" class="muted">Bekleyen giden istek yok.</div>
       </div>
       <div class="card">
         <h2 id="friendsListTitle">Arkadaş Listem</h2>
         <div id="friendsList" class="muted">Henüz arkadaş eklenmemiş.</div>
       </div>
     </section>
-
+    
     <section id="panel-groups" class="grid-2 hidden">
       <div class="card">
         <h2 id="createGroupTitle">Yeni Grup Oluştur</h2>
@@ -972,7 +978,50 @@
       const q = encodeURIComponent(currentUser.email);
       const { res, data } = await apiRequest(`/api/friends?email=${q}`);
       const listEl = document.getElementById("friendsList");
+      const incEl = document.getElementById("incomingFriendsList");
+      const outEl = document.getElementById("outgoingFriendsList");
+
+      const incoming = res.ok && Array.isArray(data.incoming) ? data.incoming : [];
+      const outgoing = res.ok && Array.isArray(data.outgoing) ? data.outgoing : [];
       const friends = res.ok && Array.isArray(data.friends) ? data.friends : [];
+
+      if (incEl) {
+        incEl.innerHTML = incoming.length
+          ? incoming
+              .map(
+                (r) => `
+              <div class="list-item">
+                <div>
+                  <strong>${escapeHtml(r.sender_display || r.sender_email)}</strong>
+                  <div class="muted">${escapeHtml(r.sender_email || "")}</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="btn btn-success" onclick="respondFriendInvite(${Number(r.request_id)}, 'accept')">Kabul</button>
+                  <button type="button" class="btn btn-danger" onclick="respondFriendInvite(${Number(r.request_id)}, 'decline')">Reddet</button>
+                </div>
+              </div>`
+              )
+              .join("")
+          : `<div class="muted">Gelen istek yok.</div>`;
+      }
+
+      if (outEl) {
+        outEl.innerHTML = outgoing.length
+          ? outgoing
+              .map(
+                (r) => `
+              <div class="list-item">
+                <div>
+                  <strong>${escapeHtml(r.target_display || r.target_email)}</strong>
+                  <div class="muted">${escapeHtml(r.target_email || "")}</div>
+                </div>
+                <span class="muted">Bekliyor</span>
+              </div>`
+              )
+              .join("")
+          : `<div class="muted">Bekleyen giden istek yok.</div>`;
+      }
+
       if (!friends.length) {
         listEl.innerHTML = `<div class="muted">Henüz arkadaş eklenmemiş.</div>`;
         return;
@@ -985,27 +1034,53 @@
             <strong>${escapeHtml(f.nickname || f.friend_display || f.email || f.friend_email)}</strong>
             <div class="muted">${escapeHtml(f.email || f.friend_email || "")}</div>
           </div>
+          <button type="button" class="btn btn-danger" onclick="removeFriendItem(${Number(f.friend_id)})">Çıkar</button>
         </div>`
         )
         .join("");
+    }
+
+    async function respondFriendInvite(requestId, action) {
+      const { res, data } = await apiRequest("/api/friends/respond", {
+        method: "POST",
+        body: JSON.stringify({ email: currentUser.email, requestId, action, lang: currentLang }),
+      });
+      if (!res.ok || data.ok === false) {
+        setToast("friendsMsg", data.message || tLobby("actionFailed"), false);
+        return;
+      }
+      await loadFriends();
+    }
+
+    async function removeFriendItem(friendId) {
+      const { res, data } = await apiRequest("/api/friends/remove", {
+        method: "POST",
+        body: JSON.stringify({ email: currentUser.email, friendId, lang: currentLang }),
+      });
+      if (!res.ok || data.ok === false) {
+        setToast("friendsMsg", data.message || tLobby("actionFailed"), false);
+        return;
+      }
+      await loadFriends();
     }
 
     async function addFriend(e) {
       e.preventDefault();
       const target = document.getElementById("friendQuery").value.trim();
       if (!target) return;
-      const { res, data } = await apiRequest("/api/friends", {
+      const { res, data } = await apiRequest("/api/friends/request", {
         method: "POST",
-        body: JSON.stringify({ email: currentUser.email, target, lang: currentLang }),
+        body: JSON.stringify({ email: currentUser.email, targetEmail: target, lang: currentLang }),
       });
       if (!res.ok || data.ok === false) {
         setToast("friendsMsg", data.message || tLobby("actionFailed"), false);
         return;
       }
       document.getElementById("friendQuery").value = "";
-      setToast("friendsMsg", data.message || "Eklendi.", true);
+      setToast("friendsMsg", data.message || "İstek gönderildi.", true);
       await loadFriends();
     }
+    
 
     async function loadGroups() {
       if (!currentUser?.email) return;
