@@ -490,7 +490,7 @@ async function ensureFriendsTables() {
         const [friendsRes, incomingRes, outgoingRes] = await Promise.all([
           pool.query(
             `SELECT u.id AS friend_id, u.email AS friend_email, u.nickname,
-                    (COALESCE(u.avatar, '') <> '') AS friend_has_avatar
+                    (u.avatar_data IS NOT NULL) AS friend_has_avatar
              FROM user_friends uf
              JOIN users u ON u.id = uf.friend_id
              WHERE uf.user_id = $1
@@ -499,7 +499,7 @@ async function ensureFriendsTables() {
           ),
           pool.query(
             `SELECT fr.id AS request_id, u.id AS sender_id, u.email AS sender_email, u.nickname,
-                    (COALESCE(u.avatar, '') <> '') AS sender_has_avatar
+                    (u.avatar_data IS NOT NULL) AS sender_has_avatar
              FROM friend_requests fr
              JOIN users u ON u.id = fr.sender_id
              WHERE fr.target_id = $1 AND fr.status = 'pending'
@@ -608,7 +608,20 @@ async function ensureFriendsTables() {
         if (Number(target.id) === Number(me.id)) {
           return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
         }
+        if (Number(target.id) === Number(me.id)) {
+          return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
+        }
 
+        const alreadyRes = await pool.query(
+          `SELECT 1 FROM user_friends WHERE user_id = $1 AND friend_id = $2 LIMIT 1`,
+          [me.id, target.id]
+        );
+        if (alreadyRes.rows[0]) {
+          return sendJson(res, 200, {
+            ok: true,
+            message: trMsg(req, "friendAdded", {}, parsedUrl, body),
+          });
+        }
         // Eğer karşı taraf zaten bize istek göndermişse otomatik arkadaş yap
         const reverseRes = await pool.query(
           `SELECT id FROM friend_requests WHERE sender_id = $1 AND target_id = $2 AND status = 'pending' LIMIT 1`,
