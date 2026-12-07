@@ -863,8 +863,17 @@
     }
 
     async function loadSessionUser() {
-      try {
-        const res = await fetch("/api/profile", { credentials: "include" });
+  try {
+    let savedEmail = "";
+    try {
+      const rawSession = sessionStorage.getItem("projem_user") || localStorage.getItem("salomanje_user") || "";
+      if (rawSession) {
+        const parsed = JSON.parse(rawSession);
+        savedEmail = (parsed?.email || parsed?.user?.email || "").trim();
+      }
+    } catch {}
+    const url = savedEmail ? `/api/profile?email=${encodeURIComponent(savedEmail)}` : "/api/profile";
+    const res = await fetch(url, { credentials: "include" });
         if (!res.ok) {
           renderUserHeader(null);
           return;
