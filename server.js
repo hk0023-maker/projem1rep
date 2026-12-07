@@ -608,9 +608,6 @@ async function ensureFriendsTables() {
         if (Number(target.id) === Number(me.id)) {
           return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
         }
-        if (Number(target.id) === Number(me.id)) {
-          return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
-        }
 
         const alreadyRes = await pool.query(
           `SELECT 1 FROM user_friends WHERE user_id = $1 AND friend_id = $2 LIMIT 1`,
