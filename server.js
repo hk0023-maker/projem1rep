@@ -826,7 +826,7 @@ async function ensureFriendsTables() {
           email: ownerUser.email,
           nickname: ownerUser.nickname || null,
           display_name: getPublicName(ownerUser),
-          has_avatar: Boolean(ownerUser.avatar || ownerUser.avatar_url),
+          has_avatar: Boolean(ownerUser.has_avatar || ownerUser.avatar_data || ownerUser.avatar || ownerUser.avatar_url),
           status: "joined",
           chips: startingChips,
           total_granted_chips: startingChips,
@@ -854,7 +854,7 @@ async function ensureFriendsTables() {
           email: invEmail,
           nickname: found?.nickname || null,
           display_name: found ? getPublicName(found) : invEmail.split("@")[0],
-          has_avatar: Boolean(found?.avatar || found?.avatar_url),
+          has_avatar: Boolean(found?.has_avatar || found?.avatar_data || found?.avatar || found?.avatar_url),
           status: "invited",
           chips: startingChips,
           total_granted_chips: startingChips,
@@ -1167,7 +1167,7 @@ async function ensureFriendsTables() {
         target_email: targetEmail,
         target_display: targetDisplay,
         target_short: targetDisplay.slice(0, 1).toUpperCase(),
-        target_has_avatar: Boolean(targetUser?.avatar || targetUser?.avatar_url),
+        target_has_avatar: Boolean(targetUser?.has_avatar || targetUser?.avatar_data || targetUser?.avatar || targetUser?.avatar_url),
       });
       socialStore.outgoingByEmail.set(meKey, outList);
 
