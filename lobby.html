@@ -918,7 +918,8 @@
     async function loadTables() {
       const statusEl = document.getElementById("lobbyStatus");
       try {
-        const res = await fetch("/api/tables", { credentials: "include" });
+        const qEmail = encodeURIComponent((currentUser && currentUser.email) || "");
+    const res = await fetch(qEmail ? `/api/poker?email=${qEmail}` : "/api/poker", { credentials: "include" });
         if (!res.ok) return;
         const data = await res.json();
         renderTables(Array.isArray(data) ? data : (data.tables || []));
@@ -948,12 +949,16 @@
         };
 
         try {
-          const res = await fetch("/api/tables", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify(payload)
-          });
+          const reqBody = {
+        ...payload,
+        ...((currentUser && currentUser.email) ? { email: currentUser.email } : {})
+      };
+      const res = await fetch("/api/poker/tables", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(reqBody)
+      });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
             if (statusEl) statusEl.textContent = data.error || "Masa oluşturulamadı.";

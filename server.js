@@ -424,33 +424,6 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, invites: [], tables: [] });
   }
 
-  if (path === "/api/poker/tables" && req.method === "POST") {
-    try {
-      const body = await readBody(req);
-      const title = String(body.name || "Salomanje Masası").trim().slice(0, 60) || "Salomanje Masası";
-      const id = `tbl_${crypto.randomBytes(6).toString("hex")}`;
-      return sendJson(res, 201, {
-        ok: true,
-        id,
-        table: {
-          id,
-          name: title,
-          variant: String(body.variant || "texas"),
-          max_seats: Number(body.max_seats) || 6,
-          starting_chips: Number(body.starting_chips) || 1000,
-          excluded_ranks: Array.isArray(body.excluded_ranks) ? body.excluded_ranks : [],
-        },
-        message: trMsg(req, "tableCreated", { title }, parsedUrl, body),
-      });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
 async function ensureFriendsTables() {
     await pool.query(`
       CREATE TABLE IF NOT EXISTS friend_requests (
@@ -722,6 +695,8 @@ async function ensureFriendsTables() {
       id: tbl.id,
       title: tbl.title,
       game_type: tbl.game_type,
+      zpoker_submode: tbl.zpoker_submode ?? null,
+      deal_mode: tbl.deal_mode ?? null,
       starting_chips: tbl.starting_chips,
       min_raise: tbl.min_raise,
       max_seats: tbl.max_seats,
@@ -759,8 +734,24 @@ async function ensureFriendsTables() {
         is_sb: Boolean(p.is_sb),
         is_bb: Boolean(p.is_bb),
         hand_rank_label: p.hand_rank_label || "",
-        hidden_cards_count: p.hidden_cards_count || 0,
-        hole_cards: p.hole_cards || [],
+        ...(() => {
+      const rawCards = Array.isArray(p.hole_cards) ? p.hole_cards : [];
+      const isSelf = reqKey && normalizeEmail(p.email) === reqKey;
+      if (tbl.game_type === "zpoker") {
+        const mode = tbl.deal_mode || tbl.zpoker_submode || "open";
+        if (mode === "open" || isSelf) {
+          return { hole_cards: rawCards, hidden_cards_count: 0 };
+        }
+        return { hole_cards: [], hidden_cards_count: rawCards.length };
+      }
+      if (isSelf) {
+        return { hole_cards: rawCards, hidden_cards_count: 0 };
+      }
+      return {
+        hole_cards: [],
+        hidden_cards_count: Number(p.hidden_cards_count || rawCards.length || 0),
+      };
+    })(),
         lost_over_80: Boolean(p.lost_over_80),
         rebuy_requested: Boolean(p.rebuy_requested),
         rebuy_amount: p.rebuy_amount || tbl.starting_chips,
