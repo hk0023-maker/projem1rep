@@ -1,6 +1,6 @@
 (function (global) {
   const LANG_KEY = "salomanje_lang";
-  const SUPPORTED_LANGS = ["tr", "en", "de", "fr", "es", "it", "pt"];
+  const SUPPORTED_LANGS = ["tr", "en", "de", "it", "pt", "fr"];
 
   const DICTS = {
     tr: {
@@ -375,7 +375,6 @@
       ? String(lang).toLowerCase()
       : "tr";
     localStorage.setItem(LANG_KEY, normalized);
-    localStorage.setItem("lang", normalized);
     document.documentElement.lang = normalized;
     global.dispatchEvent(new CustomEvent("salomanje:langchange", { detail: { lang: normalized } }));
     return normalized;
