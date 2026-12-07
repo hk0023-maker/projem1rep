@@ -864,7 +864,7 @@
 
     async function loadSessionUser() {
       try {
-        const res = await fetch("/api/me", { credentials: "include" });
+        const res = await fetch("/api/profile", { credentials: "include" });
         if (!res.ok) {
           renderUserHeader(null);
           return;
