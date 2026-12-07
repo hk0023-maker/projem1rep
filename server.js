@@ -508,7 +508,7 @@ async function ensureFriendsTables() {
           ),
           pool.query(
             `SELECT fr.id AS request_id, u.id AS target_id, u.email AS target_email, u.nickname,
-                    (COALESCE(u.avatar, '') <> '') AS target_has_avatar
+                    (u.avatar_data IS NOT NULL) AS target_has_avatar
              FROM friend_requests fr
              JOIN users u ON u.id = fr.target_id
              WHERE fr.sender_id = $1 AND fr.status = 'pending'
