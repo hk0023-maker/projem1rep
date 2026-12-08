@@ -261,6 +261,12 @@
       margin-bottom: 10px;
     }
 
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .muted {
       color: var(--muted);
       font-size: 13px;
@@ -292,9 +298,6 @@
       <select id="langSelect" aria-label="Language" onchange="changeLobbyLang(this.value)">
         <option value="tr">Türkçe</option>
         <option value="en">English</option>
-        <option value="de">Deutsch</option>
-        <option value="fr">Français</option>
-        <option value="es">Español</option>
       </select>
       <button type="button" id="btnRefresh" class="btn" onclick="refreshAllLobbyData()">Yenile</button>
       <button type="button" id="btnLogout" class="btn btn-danger" onclick="logoutLobby()">Çıkış</button>
@@ -387,6 +390,7 @@
       </div>
       <div class="card">
         <h2 id="friendsListTitle">Arkadaş Listem</h2>
+        <div id="incomingFriendsList" style="margin-bottom:12px;"></div>
         <div id="friendsList" class="muted">Henüz arkadaş eklenmemiş.</div>
       </div>
     </section>
@@ -409,6 +413,7 @@
       </div>
       <div class="card">
         <h2 id="groupsListTitle">Gruplarım</h2>
+        <div id="groupInvitesList" style="margin-bottom:12px;"></div>
         <div id="groupsList" class="muted">Henüz grup bulunmuyor.</div>
       </div>
     </section>
@@ -468,63 +473,16 @@
         actionFailed: "Action failed.",
         profileSaved: "Profile updated.",
       },
-      de: {
-        refresh: "Aktualisieren",
-        logout: "Abmelden",
-        tabPoker: "Poker-Tische",
-        tabFriends: "Freunde",
-        tabGroups: "Gruppen",
-        tabProfile: "Profil & Avatar",
-        createTableTitle: "Neuen Poker-Tisch öffnen",
-        invitesTitle: "Tischeinladungen",
-        activeTablesTitle: "Meine aktiven Tische",
-        noInvites: "Keine offenen Einladungen.",
-        noTables: "Keine aktiven Tische.",
-        tableCreated: "Tisch erstellt.",
-        actionFailed: "Aktion fehlgeschlagen.",
-        profileSaved: "Profil gespeichert.",
-      },
-      fr: {
-        refresh: "Actualiser",
-        logout: "Déconnexion",
-        tabPoker: "Tables de poker",
-        tabFriends: "Amis",
-        tabGroups: "Groupes",
-        tabProfile: "Profil & Avatar",
-        createTableTitle: "Créer une table de poker",
-        invitesTitle: "Invitations de table",
-        activeTablesTitle: "Mes tables actives",
-        noInvites: "Aucune invitation en attente.",
-        noTables: "Aucune table active.",
-        tableCreated: "Table créée.",
-        actionFailed: "L'opération a échoué.",
-        profileSaved: "Profil mis à jour.",
-      },
-      es: {
-        refresh: "Actualizar",
-        logout: "Cerrar sesión",
-        tabPoker: "Mesas de póker",
-        tabFriends: "Amigos",
-        tabGroups: "Grupos",
-        tabProfile: "Perfil y Avatar",
-        createTableTitle: "Crear nueva mesa de póker",
-        invitesTitle: "Invitaciones a mesas",
-        activeTablesTitle: "Mis mesas activas",
-        noInvites: "No hay invitaciones pendientes.",
-        noTables: "No hay mesas activas.",
-        tableCreated: "Mesa creada.",
-        actionFailed: "La acción falló.",
-        profileSaved: "Perfil actualizado.",
-      },
     };
 
     function getSessionUser() {
       try {
-        const raw = sessionStorage.getItem("projem_user");
+        const raw = sessionStorage.getItem("projem_user") || localStorage.getItem("salomanje_user");
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (!parsed || !parsed.email) return null;
-        return parsed;
+        const email = parsed?.email || parsed?.user?.email;
+        if (!email) return null;
+        return Object.assign({}, parsed.user || parsed, { email });
       } catch {
         return null;
       }
@@ -697,7 +655,7 @@
           <div class="list-item">
             <div>
               <strong>${escapeHtml(inv.table_name || inv.name || "Masa")}</strong>
-              <div class="muted">${escapeHtml(inv.from_email || inv.inviter || "")}</div>
+              <div class="muted">${escapeHtml(inv.inviter || inv.from_email || "")}</div>
             </div>
             <button type="button" class="btn btn-success" onclick="joinPokerTable('${escapeAttr(inv.table_id || inv.id || "")}')">Katıl</button>
           </div>`
@@ -713,8 +671,8 @@
             (tbl) => `
           <div class="list-item">
             <div>
-              <strong>${escapeHtml(tbl.name || "Masa")}</strong>
-              <div class="muted">${escapeHtml(tbl.variant || "texas")} · ${escapeHtml(tbl.max_seats || 6)} koltuk</div>
+              <strong>${escapeHtml(tbl.name || tbl.title || "Masa")}</strong>
+              <div class="muted">${escapeHtml(tbl.variant || "texas")} · ${escapeHtml(tbl.max_seats || 6)} koltuk · El #${escapeHtml(tbl.hand_number || 0)}</div>
             </div>
             <button type="button" class="btn btn-primary" onclick="joinPokerTable('${escapeAttr(tbl.id || "")}')">Aç</button>
           </div>`
@@ -761,6 +719,11 @@
       document.getElementById("tableName").value = "";
       document.getElementById("inviteTargets").value = "";
       await loadPokerData();
+
+      const createdId = data.id || data.table?.id;
+      if (createdId) {
+        window.location.href = `/table.html?tableId=${encodeURIComponent(createdId)}`;
+      }
     }
 
     function joinPokerTable(tableId) {
@@ -768,12 +731,49 @@
       window.location.href = `/table.html?tableId=${encodeURIComponent(tableId)}`;
     }
 
+    async function respondFriendRequest(requestId, action) {
+      const { res, data } = await apiRequest("/api/friends/respond", {
+        method: "POST",
+        body: JSON.stringify({ email: currentUser.email, requestId, action, lang: currentLang }),
+      });
+      if (!res.ok || data.ok === false) {
+        setToast("friendsMsg", data.message || tLobby("actionFailed"), false);
+        return;
+      }
+      await loadFriends();
+    }
+
     async function loadFriends() {
       if (!currentUser?.email) return;
       const q = encodeURIComponent(currentUser.email);
       const { res, data } = await apiRequest(`/api/friends?email=${q}`);
+      const incEl = document.getElementById("incomingFriendsList");
       const listEl = document.getElementById("friendsList");
-      const friends = res.ok && Array.isArray(data.friends) ? data.friends : [];
+
+      if (!res.ok) {
+        incEl.innerHTML = "";
+        listEl.innerHTML = `<div class="muted">Henüz arkadaş eklenmemiş.</div>`;
+        return;
+      }
+
+      const incoming = Array.isArray(data.incoming) ? data.incoming : [];
+      incEl.innerHTML = incoming
+        .map(
+          (r) => `
+        <div class="list-item">
+          <div>
+            <strong>${escapeHtml(r.sender_display || r.sender_email)}</strong>
+            <div class="muted">Arkadaşlık isteği</div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-success" onclick="respondFriendRequest(${Number(r.request_id)}, 'accept')">Kabul</button>
+            <button type="button" class="btn btn-danger" onclick="respondFriendRequest(${Number(r.request_id)}, 'decline')">Reddet</button>
+          </div>
+        </div>`
+        )
+        .join("");
+
+      const friends = Array.isArray(data.friends) ? data.friends : [];
       if (!friends.length) {
         listEl.innerHTML = `<div class="muted">Henüz arkadaş eklenmemiş.</div>`;
         return;
@@ -783,7 +783,7 @@
           (f) => `
         <div class="list-item">
           <div>
-            <strong>${escapeHtml(f.nickname || f.email)}</strong>
+            <strong>${escapeHtml(f.nickname || f.friend_display || f.email)}</strong>
             <div class="muted">${escapeHtml(f.email || "")}</div>
           </div>
         </div>`
@@ -808,12 +808,49 @@
       await loadFriends();
     }
 
+    async function respondGroupInvite(groupId, action) {
+      const { res, data } = await apiRequest("/api/groups/respond", {
+        method: "POST",
+        body: JSON.stringify({ email: currentUser.email, groupId, action, lang: currentLang }),
+      });
+      if (!res.ok || data.ok === false) {
+        setToast("groupsMsg", data.message || tLobby("actionFailed"), false);
+        return;
+      }
+      await loadGroups();
+    }
+
     async function loadGroups() {
       if (!currentUser?.email) return;
       const q = encodeURIComponent(currentUser.email);
       const { res, data } = await apiRequest(`/api/groups?email=${q}`);
+      const invEl = document.getElementById("groupInvitesList");
       const listEl = document.getElementById("groupsList");
-      const groups = res.ok && Array.isArray(data.groups) ? data.groups : [];
+
+      if (!res.ok) {
+        invEl.innerHTML = "";
+        listEl.innerHTML = `<div class="muted">Henüz grup bulunmuyor.</div>`;
+        return;
+      }
+
+      const invites = Array.isArray(data.invites) ? data.invites : [];
+      invEl.innerHTML = invites
+        .map(
+          (inv) => `
+        <div class="list-item">
+          <div>
+            <strong>${escapeHtml(inv.group_name)}</strong>
+            <div class="muted">Grup daveti · ${escapeHtml(inv.invited_by_display || inv.owner_email || "")}</div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-success" onclick="respondGroupInvite(${Number(inv.group_id)}, 'accept')">Katıl</button>
+            <button type="button" class="btn btn-danger" onclick="respondGroupInvite(${Number(inv.group_id)}, 'decline')">Reddet</button>
+          </div>
+        </div>`
+        )
+        .join("");
+
+      const groups = Array.isArray(data.groups) ? data.groups : [];
       if (!groups.length) {
         listEl.innerHTML = `<div class="muted">Henüz grup bulunmuyor.</div>`;
         return;
@@ -823,7 +860,7 @@
           (g) => `
         <div class="list-item">
           <div>
-            <strong>${escapeHtml(g.name || "Grup")}</strong>
+            <strong>${escapeHtml(g.name || g.group_name || "Grup")}</strong>
             <div class="muted">${escapeHtml(Array.isArray(g.members) ? g.members.join(", ") : "")}</div>
           </div>
         </div>`

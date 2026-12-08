@@ -237,10 +237,11 @@
   <script>
     const t = (key, params = {}) => window.SalomanjeI18N.t(key, params);
 
-    const rawUser = sessionStorage.getItem("projem_user");
+    const rawUser = sessionStorage.getItem("projem_user") || localStorage.getItem("salomanje_user");
     if (!rawUser) window.location.replace("/index.html");
 
-    const me = rawUser ? JSON.parse(rawUser) : null;
+    const parsedUser = rawUser ? JSON.parse(rawUser) : null;
+    const me = parsedUser?.user || parsedUser || null;
     const myEmail = me?.email || "";
     const myId = Number(me?.id || 0);
 
@@ -543,48 +544,6 @@
         info.textContent = `${t("chipsUnit")}: ${p.chips} / ${p.total_granted_chips || tbl.starting_chips || 1000} | ${t("betLabel")}: ${p.current_bet}`;
         card.appendChild(info);
 
-        if (p.rebuy_requested && tbl.is_owner) {
-          const rebuyBox = document.createElement("div");
-          rebuyBox.style.display = "flex";
-          rebuyBox.style.gap = "6px";
-          rebuyBox.style.alignItems = "center";
-          rebuyBox.style.flexWrap = "wrap";
-
-          const amountVal = p.rebuy_amount || tbl.starting_chips || 1000;
-          const approveBtn = document.createElement("button");
-          approveBtn.type = "button";
-          approveBtn.className = "btn btn-start btn-sm";
-          approveBtn.textContent = t("rebuyGive", { amount: amountVal });
-          approveBtn.onclick = async () => {
-            const res = await fetch("/api/poker/rebuy/respond", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ email: myEmail, tableId: tbl.id, targetUserId: p.user_id, approve: true }),
-            });
-            const data = await res.json();
-            setTableFeedback(data.message || "", data.ok ? "success" : "error");
-            await loadTableState();
-          };
-
-          const rejectBtn = document.createElement("button");
-          rejectBtn.type = "button";
-          rejectBtn.className = "btn btn-danger btn-sm";
-          rejectBtn.textContent = t("rebuyReject");
-          rejectBtn.onclick = async () => {
-            const res = await fetch("/api/poker/rebuy/respond", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ email: myEmail, tableId: tbl.id, targetUserId: p.user_id, approve: false }),
-            });
-            const data = await res.json();
-            setTableFeedback(data.message || "", data.ok ? "success" : "error");
-            await loadTableState();
-          };
-
-          rebuyBox.append(approveBtn, rejectBtn);
-          card.appendChild(rebuyBox);
-        }
-
         if (p.hand_rank_label) {
           const hLbl = document.createElement("div");
           hLbl.style.fontSize = "0.8rem";
@@ -627,105 +586,18 @@
       const panel = document.getElementById("ownerAndTurnActions");
       panel.innerHTML = "";
 
-      if (mePlayer && mePlayer.status === "joined" && mePlayer.lost_over_80 && !tbl.is_owner) {
-        const amountVal = tbl.starting_chips || 1000;
-        const reqBtn = document.createElement("button");
-        reqBtn.type = "button";
-        reqBtn.className = "btn btn-warn";
-        reqBtn.disabled = Boolean(mePlayer.rebuy_requested);
-        reqBtn.textContent = mePlayer.rebuy_requested
-          ? t("rebuyRequestSent")
-          : t("rebuyRequestBtn", { amount: amountVal });
-        reqBtn.onclick = async () => {
-          const res = await fetch("/api/poker/rebuy/request", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: myEmail, tableId: tbl.id }),
-          });
-          const data = await res.json();
-          setTableFeedback(data.message || "", data.ok ? "success" : "error");
-          await loadTableState();
-        };
-        panel.appendChild(reqBtn);
-      }
-
       const canDealNow =
         Number(tbl.hand_number || 0) === 0 ? tbl.is_owner : tbl.is_current_dealer;
 
       if (canDealNow && tbl.status !== "finished") {
-        if (
-          tbl.status === "in_progress" &&
-          (tbl.dealing_step === "revealing_board" ||
-            tbl.dealing_step === "revealing_showdown" ||
-            tbl.dealing_step === "dealing_zpoker_card")
-        ) {
-          const dealCardBtn = document.createElement("button");
-          dealCardBtn.type = "button";
-          dealCardBtn.className = "btn btn-warn";
-          dealCardBtn.textContent = isZ ? t("openNextCard") : t("openCard");
-          dealCardBtn.addEventListener("click", async () => {
-            const res = await fetch("/api/poker/deal-card", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ email: myEmail, tableId: tbl.id }),
-            });
-            const data = await res.json();
-            setTableFeedback(data.message || "", data.ok ? "success" : "error");
-            await loadTableState();
-          });
-          panel.appendChild(dealCardBtn);
-        }
-
         if (tbl.status === "lobby" || (tbl.current_round === "showdown" && tbl.dealing_step === "betting")) {
-          if (isZ) {
-            const openBtn = document.createElement("button");
-            openBtn.type = "button";
-            openBtn.className = "btn btn-start";
-            openBtn.textContent = tbl.status === "lobby" ? t("startOpen") : t("nextOpen");
-            openBtn.addEventListener("click", () => startHandWithMode(tbl.id, "open"));
-
-            const closedBtn = document.createElement("button");
-            closedBtn.type = "button";
-            closedBtn.className = "btn btn-warn";
-            closedBtn.textContent = tbl.status === "lobby" ? t("startClosed") : t("nextClosed");
-            closedBtn.addEventListener("click", () => startHandWithMode(tbl.id, "closed"));
-
-            panel.append(openBtn, closedBtn);
-          } else {
-            const startBtn = document.createElement("button");
-            startBtn.type = "button";
-            startBtn.className = "btn btn-start";
-            startBtn.textContent = tbl.status === "lobby" ? t("startOpen") : t("dealNextHand");
-            startBtn.addEventListener("click", () => startHandWithMode(tbl.id, "open"));
-            panel.appendChild(startBtn);
-          }
+          const startBtn = document.createElement("button");
+          startBtn.type = "button";
+          startBtn.className = "btn btn-start";
+          startBtn.textContent = tbl.status === "lobby" ? t("startOpen") : t("dealNextHand");
+          startBtn.addEventListener("click", () => startHandWithMode(tbl.id, "open"));
+          panel.appendChild(startBtn);
         }
-      }
-
-      if (
-        isClosedDrawPhase &&
-        tbl.current_turn_user_id === myId &&
-        mePlayer &&
-        !mePlayer.folded
-      ) {
-        const count = selectedDropIndices.size;
-        const drawBtn = document.createElement("button");
-        drawBtn.type = "button";
-        drawBtn.className = "btn btn-primary";
-        drawBtn.textContent = count === 0 ? t("drawNone") : t("drawCount", { count });
-        drawBtn.addEventListener("click", async () => {
-          const dropIndices = Array.from(selectedDropIndices);
-          selectedDropIndices.clear();
-          const res = await fetch("/api/poker/draw", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: myEmail, tableId: tbl.id, dropIndices }),
-          });
-          const data = await res.json();
-          setTableFeedback(data.message || "", data.ok ? "success" : "error");
-          await loadTableState();
-        });
-        panel.appendChild(drawBtn);
       }
 
       if (

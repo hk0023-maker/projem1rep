@@ -237,33 +237,33 @@
         tabLogin: "Connexion",
         tabSignup: "Inscription",
         loginSubtitle: "Connectez-vous avec votre e-mail et votre mot de passe.",
-        signupSubtitle: "Creez un nouveau compte et commencez.",
+        signupSubtitle: "Créez un nouveau compte et commencez.",
         emailLabel: "E-mail",
         passwordLabel: "Mot de passe",
         nicknameLabel: "Pseudo (Optionnel)",
         nicknamePlaceholder: "Ex. Joueur1",
-        passwordHint: "Au moins 6 caracteres",
+        passwordHint: "Au moins 6 caractères",
         submitLogin: "Connexion",
         submitSignup: "Inscription",
-        shortPassword: "Le mot de passe doit contenir au moins 6 caracteres.",
-        signupSuccess: "Inscription reussie, redirection...",
-        requestFailed: "La requete a echoue.",
+        shortPassword: "Le mot de passe doit contenir au moins 6 caractères.",
+        signupSuccess: "Inscription réussie, redirection...",
+        requestFailed: "La requête a échoué.",
       },
       es: {
-        tabLogin: "Iniciar sesion",
+        tabLogin: "Iniciar sesión",
         tabSignup: "Registrarse",
-        loginSubtitle: "Inicia sesion con tu correo electronico y contrasena.",
+        loginSubtitle: "Inicia sesión con tu correo electrónico y contraseña.",
         signupSubtitle: "Crea una cuenta nueva y empieza ya.",
-        emailLabel: "Correo electronico",
-        passwordLabel: "Contrasena",
+        emailLabel: "Correo electrónico",
+        passwordLabel: "Contraseña",
         nicknameLabel: "Apodo (Opcional)",
         nicknamePlaceholder: "Ej. Jugador1",
         passwordHint: "Al menos 6 caracteres",
-        submitLogin: "Iniciar sesion",
+        submitLogin: "Iniciar sesión",
         submitSignup: "Registrarse",
-        shortPassword: "La contrasena debe tener al menos 6 caracteres.",
+        shortPassword: "La contraseña debe tener al menos 6 caracteres.",
         signupSuccess: "Registro completado, redirigiendo...",
-        requestFailed: "La solicitud fallo.",
+        requestFailed: "La solicitud falló.",
       },
     };
 
@@ -369,8 +369,9 @@
         }
 
         if (data.user) {
-          sessionStorage.setItem("projem_user", JSON.stringify(data.user));
-          localStorage.setItem("salomanje_user", JSON.stringify(data.user));
+          const userObj = Object.assign({}, data.user, { lang: currentLang });
+          sessionStorage.setItem("projem_user", JSON.stringify(userObj));
+          localStorage.setItem("salomanje_user", JSON.stringify(userObj));
         }
         msgEl.className = "msg ok";
         msgEl.textContent = authMode === "signup" ? (data.message || tAuth("signupSuccess")) : "";
