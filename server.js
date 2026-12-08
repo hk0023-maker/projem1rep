@@ -1,1345 +1,1501 @@
-const http = require("http");
-const fs = require("fs");
-const pathModule = require("path");
+const express = require("express");
+const path = require("path");
 const crypto = require("crypto");
-const { URL } = require("url");
 const { Pool } = require("pg");
-const { handleGamesApi } = require("./gamesEngine");
 
+const app = express();
 const PORT = Number(process.env.PORT || 4000);
+
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString:
+    process.env.DATABASE_URL ||
+    (process.env.PGDATABASE && process.env.PGUSER
+      ? `postgres://${encodeURIComponent(process.env.PGUSER)}:${encodeURIComponent(
+          process.env.PGPASSWORD || ""
+        )}@${process.env.PGHOST || "127.0.0.1"}:${process.env.PGPORT || 5432}/${
+          process.env.PGDATABASE
+        }`
+      : undefined),
   ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: false } : false,
 });
 
-const STATIC_FILES = {
-  "/games.html": { file: "games.html", mime: "text/html; charset=utf-8" },
-  "/lobby.html": { file: "lobby.html", mime: "text/html; charset=utf-8" },
-  "/social.html": { file: "social.html", mime: "text/html; charset=utf-8" },
-  "/table.html": { file: "table.html", mime: "text/html; charset=utf-8" },
-  "/index.html": { file: "index.html", mime: "text/html; charset=utf-8" },
-  "/i18n.js": { file: "i18n.js", mime: "application/javascript; charset=utf-8" },
-};
+app.use(express.json({ limit: "5mb" }));
+app.use(express.static(__dirname));
 
-async function ensureTables() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS users (
-      id SERIAL PRIMARY KEY,
-      email VARCHAR(255) UNIQUE NOT NULL,
-      password_hash TEXT NOT NULL,
-      nickname VARCHAR(64),
-      avatar TEXT,
-      avatar_url TEXT,
-      avatar_data BYTEA,
-      created_at TIMESTAMP DEFAULT NOW(),
-      updated_at TIMESTAMP DEFAULT NOW(),
-      last_login_at TIMESTAMP DEFAULT NOW()
-    )
-  `);
-
-  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT").catch(() => {});
-  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT").catch(() => {});
-  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_data BYTEA").catch(() => {});
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS poker_tables (
-      id SERIAL PRIMARY KEY,
-      owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-      title TEXT NOT NULL,
-      variant TEXT NOT NULL DEFAULT 'texas',
-      max_seats INTEGER NOT NULL DEFAULT 6,
-      starting_chips INTEGER NOT NULL DEFAULT 1000,
-      excluded_ranks JSONB NOT NULL DEFAULT '[]'::jsonb,
-      status TEXT NOT NULL DEFAULT 'lobby',
-      current_round TEXT NOT NULL DEFAULT 'preflop',
-      dealing_step TEXT NOT NULL DEFAULT 'betting',
-      pot INTEGER NOT NULL DEFAULT 0,
-      current_bet INTEGER NOT NULL DEFAULT 0,
-      min_raise INTEGER NOT NULL DEFAULT 20,
-      hand_number INTEGER NOT NULL DEFAULT 0,
-      current_turn_user_id INTEGER,
-      current_dealer_user_id INTEGER,
-      community_cards JSONB NOT NULL DEFAULT '[]'::jsonb,
-      shared_card TEXT,
-      last_hand_summary TEXT DEFAULT '',
-      created_at TIMESTAMPTZ DEFAULT NOW()
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS poker_table_players (
-      id SERIAL PRIMARY KEY,
-      table_id INTEGER NOT NULL REFERENCES poker_tables(id) ON DELETE CASCADE,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      seat_number INTEGER NOT NULL DEFAULT 1,
-      status TEXT NOT NULL DEFAULT 'joined',
-      chips INTEGER NOT NULL DEFAULT 1000,
-      total_granted_chips INTEGER NOT NULL DEFAULT 1000,
-      current_bet INTEGER NOT NULL DEFAULT 0,
-      folded BOOLEAN NOT NULL DEFAULT FALSE,
-      all_in BOOLEAN NOT NULL DEFAULT FALSE,
-      is_dealer BOOLEAN NOT NULL DEFAULT FALSE,
-      is_sb BOOLEAN NOT NULL DEFAULT FALSE,
-      is_bb BOOLEAN NOT NULL DEFAULT FALSE,
-      rebuy_requested BOOLEAN NOT NULL DEFAULT FALSE,
-      rebuy_amount INTEGER NOT NULL DEFAULT 0,
-      hand_rank_label TEXT DEFAULT '',
-      hole_cards JSONB NOT NULL DEFAULT '[]'::jsonb,
-      hidden_cards_count INTEGER NOT NULL DEFAULT 0,
-      UNIQUE(table_id, user_id)
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS friend_requests (
-      id SERIAL PRIMARY KEY,
-      sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      target_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      status TEXT NOT NULL DEFAULT 'pending',
-      created_at TIMESTAMPTZ DEFAULT NOW(),
-      UNIQUE(sender_id, target_id)
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS user_friends (
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      created_at TIMESTAMPTZ DEFAULT NOW(),
-      PRIMARY KEY (user_id, friend_id)
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS groups (
-      id SERIAL PRIMARY KEY,
-      owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      name TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'active',
-      created_at TIMESTAMPTZ DEFAULT NOW()
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS group_members (
-      group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      role TEXT NOT NULL DEFAULT 'member',
-      status TEXT NOT NULL DEFAULT 'joined',
-      invited_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-      created_at TIMESTAMPTZ DEFAULT NOW(),
-      PRIMARY KEY (group_id, user_id)
-    )
-  `);
-}
-
-function normalizeEmail(val) {
-  return String(val || "").trim().toLowerCase();
-}
-
-function getPublicName(user) {
-  if (!user) return "Player";
-  return String(user.nickname || "").trim() || String(user.email || "").split("@")[0] || "Player";
-}
-
-function parseIdentifierList(raw) {
-  if (!raw) return [];
-  if (Array.isArray(raw)) return raw.map((x) => String(x || "").trim()).filter(Boolean);
-  return String(raw)
-    .split(/[,;\s]+/)
-    .map((x) => x.trim())
-    .filter(Boolean);
-}
+/* ==================== YARDIMCI FONKSİYONLAR ==================== */
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(String(password), salt, 64).toString("hex");
-  return `scrypt:${salt}:${derived}`;
+  return `${salt}:${derived}`;
 }
 
-function verifyPassword(password, storedHash) {
-  const raw = String(storedHash || "");
-  if (!raw) return false;
-  if (raw.startsWith("scrypt:")) {
-    const parts = raw.split(":");
-    if (parts.length !== 3) return false;
-    const [, salt, keyHex] = parts;
-    const derived = crypto.scryptSync(String(password), salt, 64);
-    const keyBuf = Buffer.from(keyHex, "hex");
-    if (derived.length !== keyBuf.length) return false;
-    return crypto.timingSafeEqual(derived, keyBuf);
+function verifyPassword(password, stored) {
+  if (!stored) return false;
+  if (!stored.includes(":")) {
+    return String(password) === String(stored);
   }
-  const passBuf = Buffer.from(String(password), "utf8");
-  const rawBuf = Buffer.from(raw, "utf8");
-  if (passBuf.length !== rawBuf.length) return false;
-  return crypto.timingSafeEqual(passBuf, rawBuf);
+  const [salt, key] = stored.split(":");
+  const derived = crypto.scryptSync(String(password), salt, 64).toString("hex");
+  return crypto.timingSafeEqual(Buffer.from(key, "hex"), Buffer.from(derived, "hex"));
 }
 
-async function getUserByEmail(email) {
-  if (!email) return null;
-  const { rows } = await pool.query("SELECT * FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1", [email]);
-  return rows[0] || null;
+function sanitizeUser(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    email: row.email,
+    nickname: row.nickname || "",
+    avatar: row.avatar || "",
+    avatar_url: row.avatar || "",
+    lang: row.lang || "tr",
+    chips: Number(row.chips ?? 10000),
+  };
 }
 
-async function findUserByEmailOrNickname(ident) {
-  const clean = String(ident || "").trim();
+async function findUserByIdentifier(client, identifier) {
+  const clean = String(identifier || "").trim();
   if (!clean) return null;
-  const { rows } = await pool.query(
-    "SELECT * FROM users WHERE LOWER(email) = LOWER($1) OR LOWER(nickname) = LOWER($1) LIMIT 1",
+  const res = await client.query(
+    `SELECT * FROM users
+     WHERE LOWER(email) = LOWER($1)
+        OR (nickname IS NOT NULL AND nickname <> '' AND LOWER(nickname) = LOWER($1))
+     LIMIT 1`,
     [clean]
   );
-  return rows[0] || null;
+  return res.rows[0] || null;
 }
 
-function trMsg(req, key, params = {}, parsedUrl = null, body = null) {
-  const lang = String(
-    (body && body.lang) ||
-      (parsedUrl && parsedUrl.searchParams && parsedUrl.searchParams.get("lang")) ||
-      req.headers["x-lang"] ||
-      "tr"
-  ).toLowerCase();
+/* ==================== VERİTABANI ŞEMASI ==================== */
 
-  const dict = {
-    tr: {
-      userNotFound: "Kullanici bulunamadi.",
-      tableNotFound: "Masa bulunamadi.",
-      notTableMember: "Bu masanin uyesi degilsiniz.",
-      cannotAct: "Bu islemi yapmaya yetkiniz yok.",
-      notBettingPhase: "Oyun su anda aktif degil.",
-      notYourTurn: "Sira sizde degil.",
-      invalidAction: "Gecersiz istek veya aksiyon.",
-      serverError: "Sunucu hatasi olustu.",
-      tableCreated: `${params.title || "Masa"} olusturuldu.`,
-      tableInviteDeclined: "Davet reddedildi.",
-      tableJoinedSeat: "Masaya katildiniz.",
-      missingCredentials: "E-posta ve sifre zorunludur.",
-      invalidCredentials: "Gecersiz e-posta veya sifre.",
-      emailExists: "Bu e-posta adresi zaten kayitli.",
-      nicknameExists: "Bu kullanici adi zaten kullanimda.",
-      weakPassword: "Sifre en az 6 karakter olmalidir.",
-      registered: "Kayit basarili.",
-      profileSaved: "Profil guncellendi.",
-      friendAdded: "Arkadas eklendi.",
-      groupCreated: "Grup olusturuldu.",
-    },
-    en: {
-      userNotFound: "User not found.",
-      tableNotFound: "Table not found.",
-      notTableMember: "You are not a member of this table.",
-      cannotAct: "You are not allowed to perform this action.",
-      notBettingPhase: "Game is not currently active.",
-      notYourTurn: "It is not your turn.",
-      invalidAction: "Invalid request or action.",
-      serverError: "Internal server error.",
-      tableCreated: `${params.title || "Table"} created.`,
-      tableInviteDeclined: "Invite declined.",
-      tableJoinedSeat: "Joined table.",
-      missingCredentials: "Email and password are required.",
-      invalidCredentials: "Invalid email or password.",
-      emailExists: "Email is already registered.",
-      nicknameExists: "Nickname is already in use.",
-      weakPassword: "Password must be at least 6 characters.",
-      registered: "Registration successful.",
-      profileSaved: "Profile updated.",
-      friendAdded: "Friend added.",
-      groupCreated: "Group created.",
-    },
-  };
+async function initSchema() {
+  const client = await pool.connect();
+  try {
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id SERIAL PRIMARY KEY,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        nickname TEXT DEFAULT '',
+        avatar TEXT DEFAULT '',
+        lang TEXT DEFAULT 'tr',
+        chips BIGINT DEFAULT 10000,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
 
-  const pack = dict[lang] || dict.en;
-  return pack[key] || dict.tr[key] || key;
-}
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname TEXT DEFAULT '';
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT DEFAULT '';
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS lang TEXT DEFAULT 'tr';
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS chips BIGINT DEFAULT 10000;
 
-function sendJson(res, statusCode, payload) {
-  res.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8" });
-  res.end(JSON.stringify(payload));
-}
+      CREATE TABLE IF NOT EXISTS friend_requests (
+        id SERIAL PRIMARY KEY,
+        sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        receiver_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
 
-function readBody(req) {
-  return new Promise((resolve, reject) => {
-    let raw = "";
-    req.on("data", (chunk) => {
-      raw += chunk.toString("utf8");
-      if (raw.length > 2_000_000) {
-        reject(new Error("Payload too large"));
-      }
-    });
-    req.on("end", () => {
-      if (!raw) return resolve({});
-      try {
-        resolve(JSON.parse(raw));
-      } catch (err) {
-        reject(err);
-      }
-    });
-    req.on("error", reject);
-  });
-}
+      CREATE TABLE IF NOT EXISTS user_friends (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        friend_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        PRIMARY KEY (user_id, friend_id)
+      );
 
-function serveStaticFile(res, fileEntry) {
-  const fullPath = pathModule.join(__dirname, fileEntry.file);
-  if (!fs.existsSync(fullPath)) {
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("Not Found");
-    return;
+      CREATE TABLE IF NOT EXISTS groups (
+        id SERIAL PRIMARY KEY,
+        name TEXT NOT NULL,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS group_members (
+        group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        role TEXT NOT NULL DEFAULT 'member',
+        status TEXT NOT NULL DEFAULT 'accepted',
+        invited_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        PRIMARY KEY (group_id, user_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS poker_tables (
+        id SERIAL PRIMARY KEY,
+        title TEXT NOT NULL,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        game_type TEXT NOT NULL DEFAULT 'texas',
+        variant TEXT NOT NULL DEFAULT 'texas',
+        max_seats INTEGER NOT NULL DEFAULT 6,
+        starting_chips INTEGER NOT NULL DEFAULT 1000,
+        min_raise INTEGER NOT NULL DEFAULT 20,
+        deck_config JSONB NOT NULL DEFAULT '{"allow2":true,"allow3":true,"allow4":true,"allow5":true}'::jsonb,
+        status TEXT NOT NULL DEFAULT 'lobby',
+        current_round TEXT NOT NULL DEFAULT 'preflop',
+        dealing_step TEXT NOT NULL DEFAULT 'betting',
+        hand_number INTEGER NOT NULL DEFAULT 0,
+        pot INTEGER NOT NULL DEFAULT 0,
+        current_bet INTEGER NOT NULL DEFAULT 0,
+        dealer_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        current_turn_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        deck JSONB NOT NULL DEFAULT '[]'::jsonb,
+        community_cards JSONB NOT NULL DEFAULT '[]'::jsonb,
+        shared_card TEXT DEFAULT '',
+        last_hand_summary TEXT DEFAULT '',
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS poker_table_players (
+        id SERIAL PRIMARY KEY,
+        table_id INTEGER NOT NULL REFERENCES poker_tables(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        seat_number INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'joined',
+        chips INTEGER NOT NULL DEFAULT 1000,
+        total_granted_chips INTEGER NOT NULL DEFAULT 1000,
+        current_bet INTEGER NOT NULL DEFAULT 0,
+        folded BOOLEAN NOT NULL DEFAULT FALSE,
+        all_in BOOLEAN NOT NULL DEFAULT FALSE,
+        acted_this_round BOOLEAN NOT NULL DEFAULT FALSE,
+        hole_cards JSONB NOT NULL DEFAULT '[]'::jsonb,
+        hand_rank_label TEXT DEFAULT '',
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        UNIQUE (table_id, user_id)
+      );
+    `);
+  } finally {
+    client.release();
   }
-  res.writeHead(200, { "Content-Type": fileEntry.mime });
-  fs.createReadStream(fullPath).pipe(res);
 }
 
-function serializeUser(user) {
-  const avatarVal = user.avatar || user.avatar_url || "";
+/* ==================== AUTH & PROFİL UÇLARI ==================== */
+
+app.post("/api/auth/register", async (req, res) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const password = String(req.body.password || "");
+    const nickname = String(req.body.nickname || "").trim().slice(0, 32);
+    const lang = String(req.body.lang || req.headers["x-lang"] || "tr").slice(0, 5);
+
+    if (!email || !email.includes("@")) {
+      return res.status(400).json({ ok: false, message: "Geçerli bir e-posta girin." });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ ok: false, message: "Şifre en az 6 karakter olmalıdır." });
+    }
+
+    const exists = await pool.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
+    if (exists.rowCount > 0) {
+      return res.status(409).json({ ok: false, message: "Bu e-posta zaten kayıtlı." });
+    }
+
+    if (nickname) {
+      const nickExists = await pool.query(
+        "SELECT id FROM users WHERE nickname <> '' AND LOWER(nickname) = LOWER($1)",
+        [nickname]
+      );
+      if (nickExists.rowCount > 0) {
+        return res.status(409).json({ ok: false, message: "Bu kullanıcı adı zaten alınmış." });
+      }
+    }
+
+    const pwHash = hashPassword(password);
+    const ins = await pool.query(
+      `INSERT INTO users (email, password_hash, nickname, lang)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [email, pwHash, nickname, lang]
+    );
+
+    return res.json({
+      ok: true,
+      message: "Kayıt başarılı.",
+      user: sanitizeUser(ins.rows[0]),
+    });
+  } catch (err) {
+    console.error("POST /api/auth/register error:", err);
+    return res.status(500).json({ ok: false, message: "Kayıt sırasında hata oluştu." });
+  }
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const password = String(req.body.password || "");
+    if (!email || !password) {
+      return res.status(400).json({ ok: false, message: "E-posta ve şifre gerekli." });
+    }
+
+    const found = await pool.query("SELECT * FROM users WHERE LOWER(email) = $1 LIMIT 1", [email]);
+    const user = found.rows[0];
+    if (!user || !verifyPassword(password, user.password_hash)) {
+      return res.status(401).json({ ok: false, message: "E-posta veya şifre hatalı." });
+    }
+
+    return res.json({
+      ok: true,
+      user: sanitizeUser(user),
+    });
+  } catch (err) {
+    console.error("POST /api/auth/login error:", err);
+    return res.status(500).json({ ok: false, message: "Giriş sırasında hata oluştu." });
+  }
+});
+
+app.get("/api/profile", async (req, res) => {
+  try {
+    const email = String(req.query.email || "").trim().toLowerCase();
+    if (!email) return res.status(400).json({ ok: false, message: "E-posta gerekli." });
+
+    const found = await pool.query("SELECT * FROM users WHERE LOWER(email) = $1 LIMIT 1", [email]);
+    if (!found.rows[0]) return res.status(404).json({ ok: false, message: "Kullanıcı bulunamadı." });
+
+    return res.json({ ok: true, user: sanitizeUser(found.rows[0]) });
+  } catch (err) {
+    console.error("GET /api/profile error:", err);
+    return res.status(500).json({ ok: false, message: "Profil alınamadı." });
+  }
+});
+
+app.put("/api/profile", async (req, res) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const nickname = req.body.nickname !== undefined ? String(req.body.nickname).trim().slice(0, 32) : undefined;
+    const avatar = req.body.avatar !== undefined ? String(req.body.avatar).trim() : undefined;
+    const lang = req.body.lang !== undefined ? String(req.body.lang).trim().slice(0, 5) : undefined;
+
+    if (!email) return res.status(400).json({ ok: false, message: "E-posta gerekli." });
+
+    const currentRes = await pool.query("SELECT * FROM users WHERE LOWER(email) = $1 LIMIT 1", [email]);
+    const current = currentRes.rows[0];
+    if (!current) return res.status(404).json({ ok: false, message: "Kullanıcı bulunamadı." });
+
+    const nextNick = nickname !== undefined ? nickname : current.nickname;
+    if (nextNick) {
+      const dup = await pool.query(
+        "SELECT id FROM users WHERE id <> $1 AND nickname <> '' AND LOWER(nickname) = LOWER($2)",
+        [current.id, nextNick]
+      );
+      if (dup.rowCount > 0) {
+        return res.status(409).json({ ok: false, message: "Bu kullanıcı adı başkası tarafından kullanılıyor." });
+      }
+    }
+
+    const nextAvatar = avatar !== undefined ? avatar : current.avatar;
+    const nextLang = lang !== undefined ? lang : current.lang;
+
+    const upd = await pool.query(
+      `UPDATE users
+       SET nickname = $1, avatar = $2, lang = $3
+       WHERE id = $4
+       RETURNING *`,
+      [nextNick, nextAvatar, nextLang, current.id]
+    );
+
+    return res.json({
+      ok: true,
+      message: "Profil güncellendi.",
+      user: sanitizeUser(upd.rows[0]),
+    });
+  } catch (err) {
+    console.error("PUT /api/profile error:", err);
+    return res.status(500).json({ ok: false, message: "Profil güncellenemedi." });
+  }
+});
+
+app.get("/api/users/:id/avatar", async (req, res) => {
+  try {
+    const uid = Number(req.params.id || 0);
+    if (!uid) return res.status(404).end();
+    const r = await pool.query("SELECT avatar FROM users WHERE id = $1", [uid]);
+    const av = r.rows[0]?.avatar || "";
+    if (!av) return res.status(404).end();
+
+    if (av.startsWith("data:image/")) {
+      const match = av.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (match) {
+        res.setHeader("Content-Type", match[1]);
+        return res.send(Buffer.from(match[2], "base64"));
+      }
+    }
+    return res.redirect(av);
+  } catch {
+    return res.status(404).end();
+  }
+});
+
+/* ==================== ARKADAŞLIK UÇLARI (ONAYLI & ÇIKARMALI) ==================== */
+
+app.get("/api/friends", async (req, res) => {
+  try {
+    const email = String(req.query.email || "").trim().toLowerCase();
+    if (!email) return res.status(400).json({ ok: false, message: "E-posta gerekli." });
+
+    const meRes = await pool.query("SELECT id, email, nickname FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me) return res.status(404).json({ ok: false, message: "Kullanıcı bulunamadı." });
+
+    const friendsRes = await pool.query(
+      `SELECT u.id AS friend_id,
+              u.email,
+              u.email AS friend_email,
+              u.nickname,
+              COALESCE(NULLIF(u.nickname, ''), u.email) AS friend_display,
+              COALESCE(NULLIF(u.nickname, ''), split_part(u.email, '@', 1)) AS friend_short,
+              (u.avatar IS NOT NULL AND u.avatar <> '') AS friend_has_avatar
+       FROM user_friends uf
+       JOIN users u ON u.id = uf.friend_id
+       WHERE uf.user_id = $1
+       ORDER BY friend_display ASC`,
+      [me.id]
+    );
+
+    const incomingRes = await pool.query(
+      `SELECT fr.id AS request_id,
+              u.id AS sender_id,
+              u.email AS sender_email,
+              u.nickname AS sender_nickname,
+              COALESCE(NULLIF(u.nickname, ''), u.email) AS sender_display,
+              COALESCE(NULLIF(u.nickname, ''), split_part(u.email, '@', 1)) AS sender_short,
+              (u.avatar IS NOT NULL AND u.avatar <> '') AS sender_has_avatar
+       FROM friend_requests fr
+       JOIN users u ON u.id = fr.sender_id
+       WHERE fr.receiver_id = $1 AND fr.status = 'pending'
+       ORDER BY fr.created_at DESC`,
+      [me.id]
+    );
+
+    const outgoingRes = await pool.query(
+      `SELECT fr.id AS request_id,
+              u.id AS target_id,
+              u.email AS target_email,
+              u.nickname AS target_nickname,
+              COALESCE(NULLIF(u.nickname, ''), u.email) AS target_display,
+              COALESCE(NULLIF(u.nickname, ''), split_part(u.email, '@', 1)) AS target_short,
+              (u.avatar IS NOT NULL AND u.avatar <> '') AS target_has_avatar
+       FROM friend_requests fr
+       JOIN users u ON u.id = fr.receiver_id
+       WHERE fr.sender_id = $1 AND fr.status = 'pending'
+       ORDER BY fr.created_at DESC`,
+      [me.id]
+    );
+
+    return res.json({
+      ok: true,
+      friends: friendsRes.rows,
+      incoming: incomingRes.rows,
+      outgoing: outgoingRes.rows,
+    });
+  } catch (err) {
+    console.error("GET /api/friends error:", err);
+    return res.status(500).json({ ok: false, message: "Arkadaş listesi alınamadı." });
+  }
+});
+
+async function handleCreateFriendRequest(req, res) {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const rawTarget = String(req.body.target || req.body.targetEmail || "").trim();
+    if (!email || !rawTarget) {
+      return res.status(400).json({ ok: false, message: "E-posta ve hedef kullanıcı gerekli." });
+    }
+
+    const meRes = await pool.query("SELECT id, email FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me) return res.status(404).json({ ok: false, message: "Oturum kullanıcısı bulunamadı." });
+
+    const target = await findUserByIdentifier(pool, rawTarget);
+    if (!target) {
+      return res.status(404).json({ ok: false, message: "Kullanıcı bulunamadı." });
+    }
+    if (target.id === me.id) {
+      return res.status(400).json({ ok: false, message: "Kendinize arkadaşlık isteği gönderemezsiniz." });
+    }
+
+    const alreadyFriend = await pool.query(
+      "SELECT 1 FROM user_friends WHERE user_id = $1 AND friend_id = $2",
+      [me.id, target.id]
+    );
+    if (alreadyFriend.rowCount > 0) {
+      return res.status(400).json({ ok: false, message: "Bu kullanıcı zaten arkadaş listenizde." });
+    }
+
+    const pendingCheck = await pool.query(
+      `SELECT id, sender_id FROM friend_requests
+       WHERE status = 'pending'
+         AND ((sender_id = $1 AND receiver_id = $2) OR (sender_id = $2 AND receiver_id = $1))`,
+      [me.id, target.id]
+    );
+    if (pendingCheck.rowCount > 0) {
+      const msg =
+        pendingCheck.rows[0].sender_id === me.id
+          ? "Bu kullanıcıya zaten bekleyen bir arkadaşlık isteği gönderdiniz."
+          : "Bu kullanıcı size zaten istek göndermiş; Gelen İstekler bölümünden onaylayabilirsiniz.";
+      return res.status(400).json({ ok: false, message: msg });
+    }
+
+    await pool.query(
+      `INSERT INTO friend_requests (sender_id, receiver_id, status)
+       VALUES ($1, $2, 'pending')`,
+      [me.id, target.id]
+    );
+
+    return res.json({
+      ok: true,
+      message: "Arkadaşlık isteği gönderildi. Karşı taraf onayladığında listenize eklenecek.",
+    });
+  } catch (err) {
+    console.error("POST /api/friends error:", err);
+    return res.status(500).json({ ok: false, message: "Arkadaşlık isteği gönderilemedi." });
+  }
+}
+
+app.post("/api/friends", handleCreateFriendRequest);
+app.post("/api/friends/request", handleCreateFriendRequest);
+
+app.post("/api/friends/respond", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const requestId = Number(req.body.requestId || 0);
+    const action = String(req.body.action || "").trim().toLowerCase();
+
+    const meRes = await client.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me || !requestId) {
+      return res.status(400).json({ ok: false, message: "Geçersiz istek." });
+    }
+
+    await client.query("BEGIN");
+    const reqRes = await client.query(
+      `SELECT id, sender_id, receiver_id FROM friend_requests
+       WHERE id = $1 AND receiver_id = $2 AND status = 'pending'
+       FOR UPDATE`,
+      [requestId, me.id]
+    );
+    const fr = reqRes.rows[0];
+    if (!fr) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ ok: false, message: "Bekleyen arkadaşlık isteği bulunamadı." });
+    }
+
+    if (action === "accept") {
+      await client.query("UPDATE friend_requests SET status = 'accepted' WHERE id = $1", [fr.id]);
+      await client.query(
+        `INSERT INTO user_friends (user_id, friend_id)
+         VALUES ($1, $2), ($2, $1)
+         ON CONFLICT DO NOTHING`,
+        [fr.sender_id, fr.receiver_id]
+      );
+      await client.query("COMMIT");
+      return res.json({ ok: true, message: "Arkadaşlık isteği kabul edildi." });
+    }
+
+    await client.query("UPDATE friend_requests SET status = 'declined' WHERE id = $1", [fr.id]);
+    await client.query("COMMIT");
+    return res.json({ ok: true, message: "Arkadaşlık isteği reddedildi." });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    console.error("POST /api/friends/respond error:", err);
+    return res.status(500).json({ ok: false, message: "İstek yanıtlanamadı." });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/friends/cancel", async (req, res) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const requestId = Number(req.body.requestId || 0);
+    if (!email || !requestId) {
+      return res.status(400).json({ ok: false, message: "Geçersiz parametre." });
+    }
+
+    const meRes = await pool.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me) return res.status(404).json({ ok: false, message: "Kullanıcı bulunamadı." });
+
+    const del = await pool.query(
+      `DELETE FROM friend_requests
+       WHERE id = $1 AND sender_id = $2 AND status = 'pending'`,
+      [requestId, me.id]
+    );
+    if (del.rowCount === 0) {
+      return res.status(404).json({ ok: false, message: "İptal edilecek bekleyen istek bulunamadı." });
+    }
+
+    return res.json({ ok: true, message: "Arkadaşlık isteği iptal edildi." });
+  } catch (err) {
+    console.error("POST /api/friends/cancel error:", err);
+    return res.status(500).json({ ok: false, message: "İstek iptal edilemedi." });
+  }
+});
+
+app.post("/api/friends/remove", async (req, res) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const friendId = Number(req.body.friendId || 0);
+    if (!email || !friendId) {
+      return res.status(400).json({ ok: false, message: "Geçersiz parametre." });
+    }
+
+    const meRes = await pool.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me) return res.status(404).json({ ok: false, message: "Kullanıcı bulunamadı." });
+
+    await pool.query(
+      `DELETE FROM user_friends
+       WHERE (user_id = $1 AND friend_id = $2)
+          OR (user_id = $2 AND friend_id = $1)`,
+      [me.id, friendId]
+    );
+
+    return res.json({ ok: true, message: "Kullanıcı arkadaş listesinden çıkarıldı." });
+  } catch (err) {
+    console.error("POST /api/friends/remove error:", err);
+    return res.status(500).json({ ok: false, message: "Arkadaş çıkarılamadı." });
+  }
+});
+
+/* ==================== GRUP UÇLARI ==================== */
+
+app.get("/api/groups", async (req, res) => {
+  try {
+    const email = String(req.query.email || "").trim().toLowerCase();
+    if (!email) return res.status(400).json({ ok: false, message: "E-posta gerekli." });
+
+    const meRes = await pool.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me) return res.status(404).json({ ok: false, message: "Kullanıcı bulunamadı." });
+
+    const groupsRes = await pool.query(
+      `SELECT g.id AS group_id, g.id, g.name, g.name AS group_name, gm.role AS my_role
+       FROM group_members gm
+       JOIN groups g ON g.id = gm.group_id
+       WHERE gm.user_id = $1 AND gm.status = 'accepted'
+       ORDER BY g.created_at DESC`,
+      [me.id]
+    );
+
+    const groups = [];
+    for (const g of groupsRes.rows) {
+      const memRes = await pool.query(
+        `SELECT u.id, u.email, u.nickname,
+                COALESCE(NULLIF(u.nickname, ''), split_part(u.email, '@', 1)) AS short_name
+         FROM group_members gm
+         JOIN users u ON u.id = gm.user_id
+         WHERE gm.group_id = $1 AND gm.status = 'accepted'
+         ORDER BY gm.created_at ASC`,
+        [g.group_id]
+      );
+      groups.push({
+        ...g,
+        members: memRes.rows.map((m) => m.short_name),
+        member_details: memRes.rows,
+      });
+    }
+
+    const invitesRes = await pool.query(
+      `SELECT g.id AS group_id, g.name AS group_name,
+              inv.email AS invited_by_email,
+              COALESCE(NULLIF(inv.nickname, ''), inv.email) AS invited_by_display,
+              own.email AS owner_email
+       FROM group_members gm
+       JOIN groups g ON g.id = gm.group_id
+       JOIN users own ON own.id = g.owner_id
+       LEFT JOIN users inv ON inv.id = gm.invited_by
+       WHERE gm.user_id = $1 AND gm.status = 'invited'
+       ORDER BY gm.created_at DESC`,
+      [me.id]
+    );
+
+    return res.json({
+      ok: true,
+      groups,
+      invites: invitesRes.rows,
+    });
+  } catch (err) {
+    console.error("GET /api/groups error:", err);
+    return res.status(500).json({ ok: false, message: "Gruplar alınamadı." });
+  }
+});
+
+app.post("/api/groups", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const name = String(req.body.name || "").trim().slice(0, 60);
+    const membersInput = Array.isArray(req.body.members) ? req.body.members : [];
+
+    if (!email || !name) {
+      return res.status(400).json({ ok: false, message: "Grup adı gerekli." });
+    }
+
+    const meRes = await client.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me) return res.status(404).json({ ok: false, message: "Kullanıcı bulunamadı." });
+
+    await client.query("BEGIN");
+    const grpRes = await client.query(
+      "INSERT INTO groups (name, owner_id) VALUES ($1, $2) RETURNING id, name",
+      [name, me.id]
+    );
+    const group = grpRes.rows[0];
+
+    await client.query(
+      `INSERT INTO group_members (group_id, user_id, role, status, invited_by)
+       VALUES ($1, $2, 'owner', 'accepted', $2)`,
+      [group.id, me.id]
+    );
+
+    for (const rawM of membersInput) {
+      const target = await findUserByIdentifier(client, rawM);
+      if (target && target.id !== me.id) {
+        await client.query(
+          `INSERT INTO group_members (group_id, user_id, role, status, invited_by)
+           VALUES ($1, $2, 'member', 'invited', $3)
+           ON CONFLICT (group_id, user_id) DO NOTHING`,
+          [group.id, target.id, me.id]
+        );
+      }
+    }
+
+    await client.query("COMMIT");
+    return res.json({ ok: true, message: "Grup oluşturuldu.", group });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    console.error("POST /api/groups error:", err);
+    return res.status(500).json({ ok: false, message: "Grup oluşturulamadı." });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/groups/invite", async (req, res) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const groupId = Number(req.body.groupId || 0);
+    const targets = Array.isArray(req.body.emails) ? req.body.emails : [];
+
+    const meRes = await pool.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me || !groupId) return res.status(400).json({ ok: false, message: "Geçersiz parametre." });
+
+    let invitedCount = 0;
+    for (const t of targets) {
+      const targetUser = await findUserByIdentifier(pool, t);
+      if (targetUser && targetUser.id !== me.id) {
+        const ins = await pool.query(
+          `INSERT INTO group_members (group_id, user_id, role, status, invited_by)
+           VALUES ($1, $2, 'member', 'invited', $3)
+           ON CONFLICT (group_id, user_id) DO NOTHING`,
+          [groupId, targetUser.id, me.id]
+        );
+        if (ins.rowCount > 0) invitedCount++;
+      }
+    }
+
+    if (invitedCount === 0) {
+      return res.status(400).json({ ok: false, message: "Davet edilecek geçerli veya yeni kullanıcı bulunamadı." });
+    }
+    return res.json({ ok: true, message: "Grup daveti gönderildi." });
+  } catch (err) {
+    console.error("POST /api/groups/invite error:", err);
+    return res.status(500).json({ ok: false, message: "Davet gönderilemedi." });
+  }
+});
+
+app.post("/api/groups/respond", async (req, res) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const groupId = Number(req.body.groupId || 0);
+    const action = String(req.body.action || "").trim().toLowerCase();
+
+    const meRes = await pool.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me || !groupId) return res.status(400).json({ ok: false, message: "Geçersiz parametre." });
+
+    if (action === "accept") {
+      await pool.query(
+        `UPDATE group_members
+         SET status = 'accepted'
+         WHERE group_id = $1 AND user_id = $2 AND status = 'invited'`,
+        [groupId, me.id]
+      );
+      return res.json({ ok: true, message: "Gruba katıldınız." });
+    }
+
+    await pool.query(
+      `DELETE FROM group_members
+       WHERE group_id = $1 AND user_id = $2 AND status = 'invited'`,
+      [groupId, me.id]
+    );
+    return res.json({ ok: true, message: "Grup daveti reddedildi." });
+  } catch (err) {
+    console.error("POST /api/groups/respond error:", err);
+    return res.status(500).json({ ok: false, message: "Grup daveti yanıtlanamadı." });
+  }
+});
+
+/* ==================== POKER MOTORU VE MASA UÇLARI ==================== */
+
+const SUITS = ["♠", "♥", "♦", "♣"];
+const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
+const RANK_VAL = {
+  "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8,
+  "9": 9, "10": 10, J: 11, Q: 12, K: 13, A: 14,
+};
+
+function buildDeck(deckConfig = {}) {
+  const excluded = new Set();
+  if (deckConfig.allow2 === false) excluded.add("2");
+  if (deckConfig.allow3 === false) excluded.add("3");
+  if (deckConfig.allow4 === false) excluded.add("4");
+  if (deckConfig.allow5 === false) excluded.add("5");
+
+  const deck = [];
+  for (const s of SUITS) {
+    for (const r of RANKS) {
+      if (!excluded.has(r)) deck.push(`${r}${s}`);
+    }
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+function parseCard(cardStr) {
+  const suit = cardStr.slice(-1);
+  const rank = cardStr.slice(0, -1);
+  return { rank, suit, val: RANK_VAL[rank] || 0 };
+}
+
+function evaluateFive(cards) {
+  const parsed = cards.map(parseCard).sort((a, b) => b.val - a.val);
+  const vals = parsed.map((c) => c.val);
+  const isFlush = parsed.every((c) => c.suit === parsed[0].suit);
+
+  let isStraight = false;
+  let straightHigh = vals[0];
+  const uniqueVals = [...new Set(vals)];
+  if (uniqueVals.length === 5) {
+    if (uniqueVals[0] - uniqueVals[4] === 4) {
+      isStraight = true;
+      straightHigh = uniqueVals[0];
+    } else if (
+      uniqueVals[0] === 14 &&
+      uniqueVals[1] === 5 &&
+      uniqueVals[2] === 4 &&
+      uniqueVals[3] === 3 &&
+      uniqueVals[4] === 2
+    ) {
+      isStraight = true;
+      straightHigh = 5;
+    }
+  }
+
+  const counts = {};
+  for (const v of vals) counts[v] = (counts[v] || 0) + 1;
+  const groups = Object.entries(counts)
+    .map(([v, cnt]) => ({ val: Number(v), cnt }))
+    .sort((a, b) => b.cnt - a.cnt || b.val - a.val);
+
+  if (isStraight && isFlush) return { score: 8e10 + straightHigh, label: "Straight Flush" };
+  if (groups[0].cnt === 4) return { score: 7e10 + groups[0].val * 100 + groups[1].val, label: "Four of a Kind" };
+  if (groups[0].cnt === 3 && groups[1]?.cnt === 2) {
+    return { score: 6e10 + groups[0].val * 100 + groups[1].val, label: "Full House" };
+  }
+  if (isFlush) {
+    return {
+      score: 5e10 + vals[0] * 1e6 + vals[1] * 1e4 + vals[2] * 100 + vals[3] * 10 + vals[4],
+      label: "Flush",
+    };
+  }
+  if (isStraight) return { score: 4e10 + straightHigh, label: "Straight" };
+  if (groups[0].cnt === 3) {
+    return { score: 3e10 + groups[0].val * 1e4 + (groups[1]?.val || 0) * 100 + (groups[2]?.val || 0), label: "Three of a Kind" };
+  }
+  if (groups[0].cnt === 2 && groups[1]?.cnt === 2) {
+    return { score: 2e10 + groups[0].val * 1e4 + groups[1].val * 100 + (groups[2]?.val || 0), label: "Two Pair" };
+  }
+  if (groups[0].cnt === 2) {
+    return {
+      score: 1e10 + groups[0].val * 1e6 + (groups[1]?.val || 0) * 1e4 + (groups[2]?.val || 0) * 100 + (groups[3]?.val || 0),
+      label: "One Pair",
+    };
+  }
   return {
-    id: user.id,
-    email: user.email,
-    nickname: user.nickname || null,
-    name: getPublicName(user),
-    avatar: avatarVal,
-    avatar_url: avatarVal,
-    has_avatar: Boolean(avatarVal || user.avatar_data),
+    score: vals[0] * 1e6 + vals[1] * 1e4 + vals[2] * 100 + vals[3] * 10 + vals[4],
+    label: "High Card",
   };
 }
 
-function buildDeckConfig(excludedRanksRaw) {
-  const excluded = new Set(
-    (Array.isArray(excludedRanksRaw) ? excludedRanksRaw : []).map((x) => Number(x))
-  );
-  return {
-    allow2: !excluded.has(2),
-    allow3: !excluded.has(3),
-    allow4: !excluded.has(4),
-    allow5: !excluded.has(5),
-  };
+function evaluateBestHand(cards) {
+  if (!Array.isArray(cards) || cards.length < 5) {
+    return { score: 0, label: "" };
+  }
+  let best = { score: -1, label: "" };
+  const n = cards.length;
+  for (let a = 0; a < n - 4; a++) {
+    for (let b = a + 1; b < n - 3; b++) {
+      for (let c = b + 1; c < n - 2; c++) {
+        for (let d = c + 1; d < n - 1; d++) {
+          for (let e = d + 1; e < n; e++) {
+            const ev = evaluateFive([cards[a], cards[b], cards[c], cards[d], cards[e]]);
+            if (ev.score > best.score) best = ev;
+          }
+        }
+      }
+    }
+  }
+  return best;
 }
 
-async function getPokerOverviewForUser(user) {
-  const userId = Number(user.id);
-  const { rows: tableRows } = await pool.query(
-    `SELECT DISTINCT t.*, u.email AS owner_email, u.nickname AS owner_nickname
+function nextActiveSeatUserId(players, currentUserId) {
+  const active = players
+    .filter((p) => p.status === "joined" && !p.folded && !p.all_in && p.chips > 0)
+    .sort((a, b) => a.seat_number - b.seat_number);
+  if (!active.length) return null;
+  const idx = active.findIndex((p) => p.user_id === currentUserId);
+  if (idx === -1) return active[0].user_id;
+  return active[(idx + 1) % active.length].user_id;
+}
+
+async function formatTablePayload(client, tableId, viewerUserId) {
+  const tRes = await client.query(
+    `SELECT t.*,
+            own.email AS owner_email,
+            COALESCE(NULLIF(own.nickname, ''), own.email) AS owner_display,
+            dl.email AS current_dealer_email,
+            COALESCE(NULLIF(dl.nickname, ''), dl.email) AS current_dealer_display
      FROM poker_tables t
-     LEFT JOIN users u ON u.id = t.owner_id
-     LEFT JOIN poker_table_players ptp ON ptp.table_id = t.id
-     WHERE t.status <> 'closed'
-       AND (
-         t.owner_id = $1
-         OR (ptp.user_id = $1 AND ptp.status = 'joined')
-       )
-     ORDER BY t.id DESC`,
-    [userId]
-  );
-
-  const { rows: inviteRows } = await pool.query(
-    `SELECT t.id AS table_id, t.title AS table_name, t.variant, t.starting_chips,
-            u.email AS from_email, u.nickname AS from_nickname
-     FROM poker_table_players ptp
-     JOIN poker_tables t ON t.id = ptp.table_id
-     LEFT JOIN users u ON u.id = t.owner_id
-     WHERE ptp.user_id = $1 AND ptp.status = 'invited' AND t.status <> 'closed'
-     ORDER BY t.id DESC`,
-    [userId]
-  );
-
-  return {
-    invites: inviteRows.map((inv) => ({
-      table_id: inv.table_id,
-      table_name: inv.table_name,
-      from_email: inv.from_email || "",
-      inviter: inv.from_nickname || inv.from_email || "",
-      variant: inv.variant,
-      starting_chips: inv.starting_chips,
-    })),
-    tables: tableRows.map((t) => ({
-      id: t.id,
-      name: t.title,
-      title: t.title,
-      variant: t.variant,
-      max_seats: t.max_seats,
-      starting_chips: t.starting_chips,
-      status: t.status,
-      pot: t.pot,
-      hand_number: t.hand_number,
-    })),
-  };
-}
-
-async function getFullTablePayload(tableId, viewerUserId) {
-  const { rows: tRows } = await pool.query(
-    `SELECT t.*, u.email AS owner_email, u.nickname AS owner_nickname,
-            d.email AS dealer_email, d.nickname AS dealer_nickname
-     FROM poker_tables t
-     LEFT JOIN users u ON u.id = t.owner_id
-     LEFT JOIN users d ON d.id = t.current_dealer_user_id
-     WHERE t.id = $1
-     LIMIT 1`,
+     JOIN users own ON own.id = t.owner_id
+     LEFT JOIN users dl ON dl.id = t.dealer_user_id
+     WHERE t.id = $1`,
     [tableId]
   );
-  const tbl = tRows[0];
+  const tbl = tRes.rows[0];
   if (!tbl) return null;
 
-  const { rows: pRows } = await pool.query(
-    `SELECT ptp.*, u.email, u.nickname, u.avatar, u.avatar_url, u.avatar_data
-     FROM poker_table_players ptp
-     JOIN users u ON u.id = ptp.user_id
-     WHERE ptp.table_id = $1
-     ORDER BY ptp.seat_number ASC, ptp.id ASC`,
+  const pRes = await client.query(
+    `SELECT p.*, u.email, u.nickname,
+            COALESCE(NULLIF(u.nickname, ''), u.email) AS display_name,
+            (u.avatar IS NOT NULL AND u.avatar <> '') AS has_avatar
+     FROM poker_table_players p
+     JOIN users u ON u.id = p.user_id
+     WHERE p.table_id = $1
+     ORDER BY p.seat_number ASC`,
     [tableId]
   );
 
-  const acceptedCount = pRows.filter((p) => p.status === "joined").length;
-  const isZpoker = String(tbl.variant || "").startsWith("zpoker");
-  const dealerId = Number(tbl.current_dealer_user_id || tbl.owner_id || 0);
+  const joinedPlayers = pRes.rows.filter((p) => p.status === "joined").sort((a, b) => a.seat_number - b.seat_number);
+  const dealerId = tbl.dealer_user_id || tbl.owner_id;
+  const dealerIdx = joinedPlayers.findIndex((p) => p.user_id === dealerId);
+  const sbUserId =
+    joinedPlayers.length >= 2
+      ? joinedPlayers[(Math.max(0, dealerIdx) + 1) % joinedPlayers.length].user_id
+      : null;
+  const bbUserId =
+    joinedPlayers.length >= 2
+      ? joinedPlayers[(Math.max(0, dealerIdx) + 2) % joinedPlayers.length].user_id
+      : null;
+
+  const isShowdown = tbl.current_round === "showdown";
+  const players = pRes.rows.map((p) => {
+    const rawCards = Array.isArray(p.hole_cards) ? p.hole_cards : [];
+    const showCards = p.user_id === viewerUserId || isShowdown;
+    return {
+      id: p.id,
+      user_id: p.user_id,
+      email: p.email,
+      nickname: p.nickname,
+      display_name: p.display_name,
+      has_avatar: p.has_avatar,
+      seat_number: p.seat_number,
+      status: p.status,
+      chips: p.chips,
+      total_granted_chips: p.total_granted_chips,
+      current_bet: p.current_bet,
+      folded: p.folded,
+      all_in: p.all_in,
+      is_dealer: p.user_id === dealerId,
+      is_sb: p.user_id === sbUserId,
+      is_bb: p.user_id === bbUserId,
+      hole_cards: showCards ? rawCards : [],
+      hidden_cards_count: showCards ? 0 : rawCards.length,
+      hand_rank_label: showCards ? p.hand_rank_label : "",
+    };
+  });
 
   return {
     id: tbl.id,
     title: tbl.title,
+    name: tbl.title,
+    owner_id: tbl.owner_id,
+    owner_email: tbl.owner_email,
+    is_owner: tbl.owner_id === viewerUserId,
+    is_current_dealer: dealerId === viewerUserId,
+    current_dealer_email: tbl.current_dealer_email || tbl.owner_email,
+    current_dealer_display: tbl.current_dealer_display || tbl.owner_display,
+    game_type: tbl.game_type,
     variant: tbl.variant,
-    game_type: isZpoker ? "zpoker" : "texas",
     max_seats: tbl.max_seats,
+    accepted_count: joinedPlayers.length,
     starting_chips: tbl.starting_chips,
-    excluded_ranks: Array.isArray(tbl.excluded_ranks) ? tbl.excluded_ranks : [],
-    deck_config: buildDeckConfig(tbl.excluded_ranks),
+    min_raise: tbl.min_raise,
+    deck_config: tbl.deck_config,
     status: tbl.status,
-    current_round: tbl.current_round || "preflop",
-    dealing_step: tbl.dealing_step || "betting",
-    pot: Number(tbl.pot || 0),
-    current_bet: Number(tbl.current_bet || 0),
-    min_raise: Number(tbl.min_raise || 20),
-    hand_number: Number(tbl.hand_number || 0),
-    current_turn_user_id: tbl.current_turn_user_id ? Number(tbl.current_turn_user_id) : null,
-    current_dealer_user_id: dealerId || null,
-    current_dealer_display:
-      String(tbl.dealer_nickname || "").trim() ||
-      String(tbl.dealer_email || "").trim() ||
-      String(tbl.owner_nickname || "").trim() ||
-      String(tbl.owner_email || "").trim() ||
-      "-",
-    current_dealer_email: tbl.dealer_email || tbl.owner_email || "",
-    owner_id: tbl.owner_id ? Number(tbl.owner_id) : null,
-    owner_email: tbl.owner_email || "",
-    is_owner: Number(tbl.owner_id) === Number(viewerUserId),
-    is_current_dealer: dealerId > 0 && dealerId === Number(viewerUserId),
-    accepted_count: acceptedCount,
+    current_round: tbl.current_round,
+    dealing_step: tbl.dealing_step,
+    hand_number: tbl.hand_number,
+    pot: tbl.pot,
+    current_bet: tbl.current_bet,
+    current_turn_user_id: tbl.current_turn_user_id,
     community_cards: Array.isArray(tbl.community_cards) ? tbl.community_cards : [],
-    shared_card: tbl.shared_card || null,
+    shared_card: tbl.shared_card || "",
     last_hand_summary: tbl.last_hand_summary || "",
-    players: pRows.map((p) => {
-      const startChips = Number(tbl.starting_chips || 1000);
-      const granted = Number(p.total_granted_chips || startChips);
-      const chips = Number(p.chips || 0);
-      const lostOver80 = granted > 0 && chips <= granted * 0.2;
-      const holeCards = Array.isArray(p.hole_cards) ? p.hole_cards : [];
-      return {
-        user_id: Number(p.user_id),
-        email: p.email,
-        nickname: p.nickname || null,
-        display_name: getPublicName(p),
-        has_avatar: Boolean(p.avatar || p.avatar_url || p.avatar_data),
-        seat_number: Number(p.seat_number || 1),
-        status: p.status,
-        chips,
-        total_granted_chips: granted,
-        current_bet: Number(p.current_bet || 0),
-        folded: Boolean(p.folded),
-        all_in: Boolean(p.all_in),
-        is_dealer: Boolean(p.is_dealer),
-        is_sb: Boolean(p.is_sb),
-        is_bb: Boolean(p.is_bb),
-        lost_over_80: lostOver80,
-        rebuy_requested: Boolean(p.rebuy_requested),
-        rebuy_amount: Number(p.rebuy_amount || startChips),
-        hand_rank_label: p.hand_rank_label || "",
-        hole_cards: Number(p.user_id) === Number(viewerUserId) ? holeCards : [],
-        hidden_cards_count:
-          Number(p.user_id) === Number(viewerUserId) ? 0 : Number(p.hidden_cards_count || 0),
-      };
-    }),
+    players,
   };
 }
 
-async function getFriendsPayloadForUser(userId) {
-  const uid = Number(userId);
-  const { rows: friendsRows } = await pool.query(
-    `SELECT u.id AS friend_id, u.email AS friend_email, u.nickname AS friend_nickname,
-            u.avatar, u.avatar_url, u.avatar_data
-     FROM user_friends uf
-     JOIN users u ON u.id = uf.friend_id
-     WHERE uf.user_id = $1
-     ORDER BY LOWER(COALESCE(u.nickname, u.email)) ASC`,
-    [uid]
-  );
+app.get("/api/poker", async (req, res) => {
+  try {
+    const email = String(req.query.email || "").trim().toLowerCase();
+    if (!email) return res.status(400).json({ ok: false, message: "E-posta gerekli." });
 
-  const { rows: incomingRows } = await pool.query(
-    `SELECT fr.id AS request_id, u.id AS sender_id, u.email AS sender_email, u.nickname AS sender_nickname,
-            u.avatar, u.avatar_url, u.avatar_data
-     FROM friend_requests fr
-     JOIN users u ON u.id = fr.sender_id
-     WHERE fr.target_id = $1 AND fr.status = 'pending'
-     ORDER BY fr.id DESC`,
-    [uid]
-  );
+    const meRes = await pool.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me) return res.status(404).json({ ok: false, message: "Kullanıcı bulunamadı." });
 
-  const { rows: outgoingRows } = await pool.query(
-    `SELECT fr.id AS request_id, u.id AS target_id, u.email AS target_email, u.nickname AS target_nickname,
-            u.avatar, u.avatar_url, u.avatar_data
-     FROM friend_requests fr
-     JOIN users u ON u.id = fr.target_id
-     WHERE fr.sender_id = $1 AND fr.status = 'pending'
-     ORDER BY fr.id DESC`,
-    [uid]
-  );
-
-  return {
-    friends: friendsRows.map((f) => ({
-      friend_id: Number(f.friend_id),
-      email: f.friend_email,
-      nickname: f.friend_nickname || null,
-      friend_email: f.friend_email,
-      friend_display: getPublicName({ email: f.friend_email, nickname: f.friend_nickname }),
-      friend_short: getPublicName({ email: f.friend_email, nickname: f.friend_nickname }),
-      friend_has_avatar: Boolean(f.avatar || f.avatar_url || f.avatar_data),
-    })),
-    incoming: incomingRows.map((r) => ({
-      request_id: Number(r.request_id),
-      sender_id: Number(r.sender_id),
-      sender_email: r.sender_email,
-      sender_display: getPublicName({ email: r.sender_email, nickname: r.sender_nickname }),
-      sender_short: getPublicName({ email: r.sender_email, nickname: r.sender_nickname }),
-      sender_has_avatar: Boolean(r.avatar || r.avatar_url || r.avatar_data),
-    })),
-    outgoing: outgoingRows.map((r) => ({
-      request_id: Number(r.request_id),
-      target_id: Number(r.target_id),
-      target_email: r.target_email,
-      target_display: getPublicName({ email: r.target_email, nickname: r.target_nickname }),
-      target_short: getPublicName({ email: r.target_email, nickname: r.target_nickname }),
-      target_has_avatar: Boolean(r.avatar || r.avatar_url || r.avatar_data),
-    })),
-  };
-}
-
-async function getGroupsPayloadForUser(userId) {
-  const uid = Number(userId);
-  const { rows: myGroupRows } = await pool.query(
-    `SELECT g.id AS group_id, g.name AS group_name, g.owner_id, gm.role AS my_role,
-            u.email AS owner_email, u.nickname AS owner_nickname
-     FROM group_members gm
-     JOIN groups g ON g.id = gm.group_id
-     LEFT JOIN users u ON u.id = g.owner_id
-     WHERE gm.user_id = $1 AND gm.status = 'joined' AND g.status = 'active'
-     ORDER BY g.id DESC`,
-    [uid]
-  );
-
-  const groupIds = myGroupRows.map((g) => Number(g.group_id));
-  const membersByGroup = new Map();
-
-  if (groupIds.length > 0) {
-    const { rows: mRows } = await pool.query(
-      `SELECT gm.group_id, gm.user_id, gm.role, gm.status, u.email, u.nickname
-       FROM group_members gm
-       JOIN users u ON u.id = gm.user_id
-       WHERE gm.group_id = ANY($1::int[]) AND gm.status = 'joined'
-       ORDER BY gm.created_at ASC`,
-      [groupIds]
+    const tablesRes = await pool.query(
+      `SELECT DISTINCT t.*
+       FROM poker_tables t
+       LEFT JOIN poker_table_players p ON p.table_id = t.id
+       WHERE t.status <> 'finished'
+         AND (t.owner_id = $1 OR (p.user_id = $1 AND p.status = 'joined'))
+       ORDER BY t.created_at DESC`,
+      [me.id]
     );
-    for (const m of mRows) {
-      const gid = Number(m.group_id);
-      if (!membersByGroup.has(gid)) membersByGroup.set(gid, []);
-      membersByGroup.get(gid).push({
-        user_id: Number(m.user_id),
-        email: m.email,
-        nickname: m.nickname || null,
-        short_name: getPublicName(m),
-        role: m.role,
-      });
-    }
+
+    const invitesRes = await pool.query(
+      `SELECT t.id AS table_id, t.id, t.title AS table_name, t.title AS name,
+              COALESCE(NULLIF(own.nickname, ''), own.email) AS inviter
+       FROM poker_table_players p
+       JOIN poker_tables t ON t.id = p.table_id
+       JOIN users own ON own.id = t.owner_id
+       WHERE p.user_id = $1 AND p.status = 'invited' AND t.status <> 'finished'
+       ORDER BY p.created_at DESC`,
+      [me.id]
+    );
+
+    return res.json({
+      ok: true,
+      tables: tablesRes.rows.map((t) => ({ ...t, name: t.title })),
+      invites: invitesRes.rows,
+    });
+  } catch (err) {
+    console.error("GET /api/poker error:", err);
+    return res.status(500).json({ ok: false, message: "Masalar alınamadı." });
   }
+});
 
-  const { rows: inviteRows } = await pool.query(
-    `SELECT g.id AS group_id, g.name AS group_name, g.owner_id,
-            u.email AS owner_email, u.nickname AS owner_nickname,
-            inv.email AS invited_by_email, inv.nickname AS invited_by_nickname
-     FROM group_members gm
-     JOIN groups g ON g.id = gm.group_id
-     LEFT JOIN users u ON u.id = g.owner_id
-     LEFT JOIN users inv ON inv.id = gm.invited_by_user_id
-     WHERE gm.user_id = $1 AND gm.status = 'invited' AND g.status = 'active'
-     ORDER BY g.id DESC`,
-    [uid]
-  );
+app.post("/api/poker/tables", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const title = String(req.body.name || req.body.title || "Salomanje Masası").trim().slice(0, 60);
+    const variant = String(req.body.variant || "texas").trim();
+    const gameType = variant.startsWith("zpoker") ? "zpoker" : "texas";
+    const maxSeats = Math.min(9, Math.max(2, Number(req.body.max_seats || 6)));
+    const startingChips = Math.max(100, Number(req.body.starting_chips || 1000));
+    const excluded = Array.isArray(req.body.excluded_ranks) ? req.body.excluded_ranks.map(Number) : [];
+    const invites = Array.isArray(req.body.invites) ? req.body.invites : [];
 
-  return {
-    groups: myGroupRows.map((g) => {
-      const gid = Number(g.group_id);
-      const members = membersByGroup.get(gid) || [];
-      return {
-        id: gid,
-        group_id: gid,
-        name: g.group_name,
-        group_name: g.group_name,
-        my_role: g.my_role || (Number(g.owner_id) === uid ? "owner" : "member"),
-        members: members.map((m) => m.short_name || m.email),
-        member_details: members,
-      };
-    }),
-    invites: inviteRows.map((inv) => ({
-      group_id: Number(inv.group_id),
-      group_name: inv.group_name,
-      owner_email: inv.owner_email || "",
-      invited_by_email: inv.invited_by_email || inv.owner_email || "",
-      invited_by_display: getPublicName({
-        email: inv.invited_by_email || inv.owner_email,
-        nickname: inv.invited_by_nickname || inv.owner_nickname,
-      }),
-    })),
-  };
-}
+    const meRes = await client.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me) return res.status(404).json({ ok: false, message: "Kullanıcı bulunamadı." });
 
-const server = http.createServer(async (req, res) => {
-  const parsedUrl = new URL(req.url, `http://${req.headers.host || "localhost"}`);
-  const path = parsedUrl.pathname;
+    const deckConfig = {
+      allow2: !excluded.includes(2),
+      allow3: !excluded.includes(3),
+      allow4: !excluded.includes(4),
+      allow5: !excluded.includes(5),
+    };
 
-  if (req.method === "GET" && path === "/api/health") {
-    return sendJson(res, 200, { ok: true, service: "games-server" });
-  }
+    await client.query("BEGIN");
+    const tblRes = await client.query(
+      `INSERT INTO poker_tables
+       (title, owner_id, game_type, variant, max_seats, starting_chips, min_raise, deck_config, dealer_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $2)
+       RETURNING *`,
+      [title, me.id, gameType, variant, maxSeats, startingChips, Math.max(10, Math.floor(startingChips / 50)), JSON.stringify(deckConfig)]
+    );
+    const tbl = tblRes.rows[0];
 
-  if (req.method === "GET" && STATIC_FILES[path]) {
-    return serveStaticFile(res, STATIC_FILES[path]);
-  }
+    await client.query(
+      `INSERT INTO poker_table_players
+       (table_id, user_id, seat_number, status, chips, total_granted_chips)
+       VALUES ($1, $2, 1, 'joined', $3, $3)`,
+      [tbl.id, me.id, startingChips]
+    );
 
-  if (req.method === "POST" && path === "/api/auth/register") {
-    try {
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      const password = String(body.password || "");
-      const nicknameRaw = String(body.nickname || "").trim();
-      const nickname = nicknameRaw ? nicknameRaw.slice(0, 32) : null;
-
-      if (!email || !password) {
-        return sendJson(res, 400, {
-          ok: false,
-          message: trMsg(req, "missingCredentials", {}, parsedUrl, body),
-        });
-      }
-
-      if (password.length < 6) {
-        return sendJson(res, 400, {
-          ok: false,
-          message: trMsg(req, "weakPassword", {}, parsedUrl, body),
-        });
-      }
-
-      const existing = await getUserByEmail(email);
-      if (existing) {
-        return sendJson(res, 409, {
-          ok: false,
-          message: trMsg(req, "emailExists", {}, parsedUrl, body),
-        });
-      }
-
-      const passwordHash = hashPassword(password);
-      const { rows } = await pool.query(
-        `INSERT INTO users (email, password_hash, nickname)
-         VALUES ($1, $2, $3)
-         RETURNING id, email, nickname, avatar, avatar_url`,
-        [email, passwordHash, nickname]
-      );
-
-      return sendJson(res, 201, {
-        ok: true,
-        message: trMsg(req, "registered", {}, parsedUrl, body),
-        user: serializeUser(rows[0]),
-      });
-    } catch (err) {
-      if (err && err.code === "23505") {
-        const msgKey = String(err.constraint || "").includes("nickname") ? "nicknameExists" : "emailExists";
-        return sendJson(res, 409, {
-          ok: false,
-          message: trMsg(req, msgKey, {}, parsedUrl),
-        });
-      }
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  if (req.method === "POST" && path === "/api/auth/login") {
-    try {
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      const password = String(body.password || "");
-      if (!email || !password) {
-        return sendJson(res, 400, {
-          ok: false,
-          message: trMsg(req, "missingCredentials", {}, parsedUrl, body),
-        });
-      }
-      const user = await getUserByEmail(email);
-      if (!user) {
-        return sendJson(res, 401, {
-          ok: false,
-          message: trMsg(req, "invalidCredentials", {}, parsedUrl, body),
-        });
-      }
-      const storedPass = String(user.password_hash || user.password || "");
-      if (!verifyPassword(password, storedPass)) {
-        return sendJson(res, 401, {
-          ok: false,
-          message: trMsg(req, "invalidCredentials", {}, parsedUrl, body),
-        });
-      }
-      await pool.query("UPDATE users SET last_login_at = NOW() WHERE id = $1", [user.id]).catch(() => {});
-      return sendJson(res, 200, {
-        ok: true,
-        user: serializeUser(user),
-      });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  if (path === "/api/profile" && (req.method === "GET" || req.method === "PUT")) {
-    try {
-      if (req.method === "GET") {
-        const email = normalizeEmail(parsedUrl.searchParams.get("email"));
-        if (!email) {
-          return sendJson(res, 400, { ok: false, message: trMsg(req, "missingCredentials", {}, parsedUrl) });
-        }
-        const user = await getUserByEmail(email);
-        if (!user) {
-          return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl) });
-        }
-        return sendJson(res, 200, { ok: true, user: serializeUser(user) });
-      }
-
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      if (!email) {
-        return sendJson(res, 400, { ok: false, message: trMsg(req, "missingCredentials", {}, parsedUrl, body) });
-      }
-      const user = await getUserByEmail(email);
-      if (!user) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
-      }
-
-      const nickname =
-        body.nickname !== undefined
-          ? String(body.nickname || "").trim().slice(0, 32) || null
-          : user.nickname || null;
-      const avatar =
-        body.avatar !== undefined ? String(body.avatar || "").trim() : user.avatar || user.avatar_url || "";
-
-      const { rows } = await pool.query(
-        `UPDATE users SET nickname = $1, avatar = $2, avatar_url = $2, updated_at = NOW()
-         WHERE id = $3 RETURNING *`,
-        [nickname, avatar, user.id]
-      );
-      const updated = rows[0] || { ...user, nickname, avatar };
-
-      return sendJson(res, 200, {
-        ok: true,
-        message: trMsg(req, "profileSaved", {}, parsedUrl, body),
-        user: serializeUser(updated),
-      });
-    } catch (err) {
-      if (err && err.code === "23505") {
-        return sendJson(res, 409, { ok: false, message: trMsg(req, "nicknameExists", {}, parsedUrl) });
-      }
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  // --- POKER ENDPOINTS (POSTGRESQL) ---
-  if (req.method === "GET" && path === "/api/poker") {
-    try {
-      const email = normalizeEmail(parsedUrl.searchParams.get("email"));
-      if (!email) {
-        return sendJson(res, 200, { ok: true, invites: [], tables: [] });
-      }
-      const user = await getUserByEmail(email);
-      if (!user) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl) });
-      }
-      const overview = await getPokerOverviewForUser(user);
-      return sendJson(res, 200, { ok: true, ...overview });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  if (req.method === "POST" && path === "/api/poker/tables") {
-    try {
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      const owner = await getUserByEmail(email);
-      if (!owner) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
-      }
-
-      const title = String(body.name || body.title || "Salomanje Masası").trim().slice(0, 60) || "Salomanje Masası";
-      const variant = String(body.variant || "texas").trim();
-      const maxSeats = Math.max(2, Math.min(9, Number(body.max_seats) || 6));
-      const startingChips = Math.max(100, Number(body.starting_chips) || 1000);
-      const excludedRanks = Array.isArray(body.excluded_ranks)
-        ? body.excluded_ranks.map((n) => Number(n)).filter((n) => [2, 3, 4, 5].includes(n))
-        : [];
-
-      const { rows } = await pool.query(
-        `INSERT INTO poker_tables (
-          owner_id, title, variant, max_seats, starting_chips, excluded_ranks,
-          status, current_dealer_user_id, current_turn_user_id
-        ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'lobby', $1, $1)
-        RETURNING *`,
-        [owner.id, title, variant, maxSeats, startingChips, JSON.stringify(excludedRanks)]
-      );
-      const createdTable = rows[0];
-
-      await pool.query(
-        `INSERT INTO poker_table_players (
-          table_id, user_id, seat_number, status, chips, total_granted_chips, is_dealer
-        ) VALUES ($1, $2, 1, 'joined', $3, $3, TRUE)
-        ON CONFLICT (table_id, user_id) DO NOTHING`,
-        [createdTable.id, owner.id, startingChips]
-      );
-
-      const inviteList = Array.isArray(body.invites) ? body.invites : parseIdentifierList(body.invites);
-      let nextSeat = 2;
-      for (const ident of inviteList) {
-        if (nextSeat > maxSeats) break;
-        const targetUser = await findUserByEmailOrNickname(ident);
-        if (!targetUser || Number(targetUser.id) === Number(owner.id)) continue;
-        await pool.query(
-          `INSERT INTO poker_table_players (
-            table_id, user_id, seat_number, status, chips, total_granted_chips
-          ) VALUES ($1, $2, $3, 'invited', $4, $4)
-          ON CONFLICT (table_id, user_id) DO NOTHING`,
-          [createdTable.id, targetUser.id, nextSeat, startingChips]
+    let seatNo = 2;
+    for (const inv of invites) {
+      if (seatNo > maxSeats) break;
+      const u = await findUserByIdentifier(client, inv);
+      if (u && u.id !== me.id) {
+        await client.query(
+          `INSERT INTO poker_table_players
+           (table_id, user_id, seat_number, status, chips, total_granted_chips)
+           VALUES ($1, $2, $3, 'invited', $4, $4)
+           ON CONFLICT (table_id, user_id) DO NOTHING`,
+          [tbl.id, u.id, seatNo++, startingChips]
         );
-        nextSeat += 1;
       }
-
-      const fullTable = await getFullTablePayload(createdTable.id, owner.id);
-      return sendJson(res, 201, {
-        ok: true,
-        id: createdTable.id,
-        table: fullTable,
-        message: trMsg(req, "tableCreated", { title }, parsedUrl, body),
-      });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
     }
-  }
 
-  if (req.method === "GET" && path === "/api/poker/table") {
-    try {
-      const email = normalizeEmail(parsedUrl.searchParams.get("email"));
-      const tableId = Number(parsedUrl.searchParams.get("tableId"));
-      if (!Number.isInteger(tableId) || tableId <= 0) {
-        return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl) });
-      }
-      const user = email ? await getUserByEmail(email) : null;
-      if (email && !user) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl) });
-      }
-      const payload = await getFullTablePayload(tableId, user ? user.id : 0);
-      if (!payload) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "tableNotFound", {}, parsedUrl) });
-      }
-      return sendJson(res, 200, { ok: true, table: payload });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
+    await client.query("COMMIT");
+    return res.json({ ok: true, id: tbl.id, table: { ...tbl, name: tbl.title } });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    console.error("POST /api/poker/tables error:", err);
+    return res.status(500).json({ ok: false, message: "Masa oluşturulamadı." });
+  } finally {
+    client.release();
+  }
+});
+
+app.get("/api/poker/table", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const email = String(req.query.email || "").trim().toLowerCase();
+    const tableId = Number(req.query.tableId || 0);
+    if (!email || !tableId) return res.status(400).json({ ok: false, message: "Geçersiz masa isteği." });
+
+    const meRes = await client.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me) return res.status(404).json({ ok: false, message: "Kullanıcı bulunamadı." });
+
+    // Davetli oyuncu masayı açtığında otomatik olarak masaya katılmış sayılır
+    await client.query(
+      `UPDATE poker_table_players
+       SET status = 'joined'
+       WHERE table_id = $1 AND user_id = $2 AND status = 'invited'`,
+      [tableId, me.id]
+    );
+
+    const payload = await formatTablePayload(client, tableId, me.id);
+    if (!payload) return res.status(404).json({ ok: false, message: "Masa bulunamadı." });
+
+    return res.json({ ok: true, table: payload });
+  } catch (err) {
+    console.error("GET /api/poker/table error:", err);
+    return res.status(500).json({ ok: false, message: "Masa bilgisi alınamadı." });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/poker/start", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const tableId = Number(req.body.tableId || 0);
+
+    const meRes = await client.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me || !tableId) return res.status(400).json({ ok: false, message: "Geçersiz istek." });
+
+    await client.query("BEGIN");
+    const tRes = await client.query("SELECT * FROM poker_tables WHERE id = $1 FOR UPDATE", [tableId]);
+    const tbl = tRes.rows[0];
+    if (!tbl) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ ok: false, message: "Masa bulunamadı." });
     }
-  }
 
-  if (req.method === "POST" && path === "/api/poker/start") {
-    try {
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      const tableId = Number(body.tableId);
-      const user = await getUserByEmail(email);
-      if (!user) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
-      }
-      const { rows } = await pool.query("SELECT * FROM poker_tables WHERE id = $1 LIMIT 1", [tableId]);
-      const tbl = rows[0];
-      if (!tbl) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "tableNotFound", {}, parsedUrl, body) });
-      }
-      if (Number(tbl.owner_id) !== Number(user.id) && Number(tbl.current_dealer_user_id) !== Number(user.id)) {
-        return sendJson(res, 403, { ok: false, message: trMsg(req, "cannotAct", {}, parsedUrl, body) });
+    const pRes = await client.query(
+      `SELECT * FROM poker_table_players
+       WHERE table_id = $1 AND status = 'joined' AND chips > 0
+       ORDER BY seat_number ASC
+       FOR UPDATE`,
+      [tableId]
+    );
+    const activePlayers = pRes.rows;
+    if (activePlayers.length < 2) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ ok: false, message: "Eli başlatmak için masada en az 2 oyuncu olmalıdır." });
+    }
+
+    const deck = buildDeck(tbl.deck_config || {});
+    const isZ = tbl.game_type === "zpoker";
+    const holeCount = isZ ? 5 : 2;
+    const sharedCard = isZ ? deck.pop() : "";
+
+    const nextHandNo = Number(tbl.hand_number || 0) + 1;
+    const prevDealerId = tbl.dealer_user_id || tbl.owner_id;
+    const prevIdx = activePlayers.findIndex((p) => p.user_id === prevDealerId);
+    const dealerPlayer =
+      nextHandNo === 1
+        ? activePlayers.find((p) => p.user_id === tbl.owner_id) || activePlayers[0]
+        : activePlayers[(Math.max(0, prevIdx) + 1) % activePlayers.length];
+
+    const sbIdx = (activePlayers.findIndex((p) => p.user_id === dealerPlayer.user_id) + 1) % activePlayers.length;
+    const bbIdx = (sbIdx + 1) % activePlayers.length;
+    const utgIdx = (bbIdx + 1) % activePlayers.length;
+
+    const sbAmount = Math.max(5, Math.floor(Number(tbl.min_raise || 20) / 2));
+    const bbAmount = Math.max(10, Number(tbl.min_raise || 20));
+    let pot = 0;
+
+    for (let i = 0; i < activePlayers.length; i++) {
+      const p = activePlayers[i];
+      const hole = [];
+      for (let c = 0; c < holeCount; c++) {
+        if (deck.length) hole.push(deck.pop());
       }
 
-      const nextHand = Number(tbl.hand_number || 0) + 1;
-      await pool.query(
-        `UPDATE poker_tables
-         SET status = 'in_progress', current_round = 'preflop', dealing_step = 'betting',
-             hand_number = $1, current_turn_user_id = $2
-         WHERE id = $3`,
-        [nextHand, user.id, tableId]
-      );
-      await pool.query(
+      let bet = 0;
+      if (i === sbIdx) bet = Math.min(p.chips, sbAmount);
+      if (i === bbIdx) bet = Math.min(p.chips, bbAmount);
+      const remChips = p.chips - bet;
+      pot += bet;
+
+      const evalRes = evaluateBestHand(hole);
+      await client.query(
         `UPDATE poker_table_players
-         SET current_bet = 0, folded = FALSE, all_in = FALSE
-         WHERE table_id = $1 AND status = 'joined'`,
-        [tableId]
+         SET chips = $1,
+             current_bet = $2,
+             folded = FALSE,
+             all_in = $3,
+             acted_this_round = FALSE,
+             hole_cards = $4::jsonb,
+             hand_rank_label = $5
+         WHERE id = $6`,
+        [remChips, bet, remChips === 0, JSON.stringify(hole), evalRes.label, p.id]
+      );
+    }
+
+    await client.query(
+      `UPDATE poker_tables
+       SET status = 'in_progress',
+           current_round = 'preflop',
+           dealing_step = 'betting',
+           hand_number = $1,
+           pot = $2,
+           current_bet = $3,
+           dealer_user_id = $4,
+           current_turn_user_id = $5,
+           deck = $6::jsonb,
+           community_cards = '[]'::jsonb,
+           shared_card = $7,
+           last_hand_summary = ''
+       WHERE id = $8`,
+      [
+        nextHandNo,
+        pot,
+        bbAmount,
+        dealerPlayer.user_id,
+        activePlayers[utgIdx].user_id,
+        JSON.stringify(deck),
+        sharedCard,
+        tableId,
+      ]
+    );
+
+    await client.query("COMMIT");
+    return res.json({ ok: true, message: `El #${nextHandNo} başladı.` });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    console.error("POST /api/poker/start error:", err);
+    return res.status(500).json({ ok: false, message: "El başlatılamadı." });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/poker/action", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const tableId = Number(req.body.tableId || 0);
+    const action = String(req.body.action || "").trim().toLowerCase();
+    const raiseAmount = Math.max(0, Number(req.body.raiseAmount || 0));
+
+    const meRes = await client.query("SELECT id, email, nickname FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me || !tableId) return res.status(400).json({ ok: false, message: "Geçersiz hamle." });
+
+    await client.query("BEGIN");
+    const tRes = await client.query("SELECT * FROM poker_tables WHERE id = $1 FOR UPDATE", [tableId]);
+    const tbl = tRes.rows[0];
+    if (!tbl || tbl.status !== "in_progress") {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ ok: false, message: "Aktif bir el bulunmuyor." });
+    }
+    if (tbl.current_turn_user_id !== me.id) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ ok: false, message: "Sıra sizde değil." });
+    }
+
+    const pRes = await client.query(
+      `SELECT p.*, u.email, u.nickname
+       FROM poker_table_players p
+       JOIN users u ON u.id = p.user_id
+       WHERE p.table_id = $1 AND p.status = 'joined'
+       ORDER BY p.seat_number ASC
+       FOR UPDATE`,
+      [tableId]
+    );
+    const players = pRes.rows;
+    const actor = players.find((p) => p.user_id === me.id);
+    if (!actor || actor.folded || actor.all_in) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ ok: false, message: "Hamle yapamazsınız." });
+    }
+
+    let pot = Number(tbl.pot || 0);
+    let currentBet = Number(tbl.current_bet || 0);
+
+    if (action === "fold") {
+      actor.folded = true;
+      actor.acted_this_round = true;
+    } else if (action === "check") {
+      if (Number(actor.current_bet) < currentBet) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ ok: false, message: "Check yapamazsınız, bahis görmelisiniz." });
+      }
+      actor.acted_this_round = true;
+    } else if (action === "call") {
+      const toCall = Math.max(0, currentBet - Number(actor.current_bet));
+      const pay = Math.min(actor.chips, toCall);
+      actor.chips -= pay;
+      actor.current_bet += pay;
+      pot += pay;
+      if (actor.chips === 0) actor.all_in = true;
+      actor.acted_this_round = true;
+    } else if (action === "raise") {
+      const toCall = Math.max(0, currentBet - Number(actor.current_bet));
+      const totalAdd = Math.min(actor.chips, toCall + Math.max(1, raiseAmount));
+      actor.chips -= totalAdd;
+      actor.current_bet += totalAdd;
+      pot += totalAdd;
+      if (actor.current_bet > currentBet) {
+        currentBet = actor.current_bet;
+        for (const pl of players) {
+          if (pl.user_id !== actor.user_id && !pl.folded && !pl.all_in) {
+            pl.acted_this_round = false;
+          }
+        }
+      }
+      if (actor.chips === 0) actor.all_in = true;
+      actor.acted_this_round = true;
+    } else if (action === "allin") {
+      const pay = actor.chips;
+      actor.chips = 0;
+      actor.current_bet += pay;
+      pot += pay;
+      actor.all_in = true;
+      if (actor.current_bet > currentBet) {
+        currentBet = actor.current_bet;
+        for (const pl of players) {
+          if (pl.user_id !== actor.user_id && !pl.folded && !pl.all_in) {
+            pl.acted_this_round = false;
+          }
+        }
+      }
+      actor.acted_this_round = true;
+    } else {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ ok: false, message: "Bilinmeyen aksiyon." });
+    }
+
+    const alive = players.filter((p) => !p.folded);
+    if (alive.length === 1) {
+      const winner = alive[0];
+      winner.chips += pot;
+      const winName = winner.nickname || winner.email;
+      const summary = `Kazanan: ${winName} (+${pot} çip)`;
+
+      for (const pl of players) {
+        await client.query(
+          `UPDATE poker_table_players
+           SET chips = $1, current_bet = 0, folded = $2, all_in = $3, acted_this_round = FALSE
+           WHERE id = $4`,
+          [pl.chips, pl.folded, pl.all_in, pl.id]
+        );
+      }
+
+      await client.query(
+        `UPDATE poker_tables
+         SET current_round = 'showdown',
+             dealing_step = 'betting',
+             pot = 0,
+             current_bet = 0,
+             current_turn_user_id = NULL,
+             last_hand_summary = $1
+         WHERE id = $2`,
+        [summary, tableId]
       );
 
-      const fullTable = await getFullTablePayload(tableId, user.id);
-      return sendJson(res, 200, { ok: true, table: fullTable });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
+      await client.query("COMMIT");
+      return res.json({ ok: true, message: summary });
     }
-  }
 
-  if (req.method === "POST" && path === "/api/poker/action") {
-    try {
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      const tableId = Number(body.tableId);
-      const act = String(body.action || "").trim().toLowerCase();
-      const raiseAmt = Math.max(0, Number(body.raiseAmount || 0));
+    const canAct = alive.filter((p) => !p.all_in && p.chips > 0);
+    const roundComplete =
+      canAct.length === 0 ||
+      canAct.every((p) => p.acted_this_round && Number(p.current_bet) === currentBet);
 
-      const user = await getUserByEmail(email);
-      if (!user) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
+    let nextRound = tbl.current_round;
+    let deck = Array.isArray(tbl.deck) ? [...tbl.deck] : [];
+    let community = Array.isArray(tbl.community_cards) ? [...tbl.community_cards] : [];
+    let summary = tbl.last_hand_summary || "";
+    let nextTurnUserId = nextActiveSeatUserId(players, actor.user_id);
+
+    if (roundComplete) {
+      for (const pl of players) {
+        pl.current_bet = 0;
+        pl.acted_this_round = false;
       }
-      const { rows: tRows } = await pool.query("SELECT * FROM poker_tables WHERE id = $1 LIMIT 1", [tableId]);
-      const tbl = tRows[0];
-      if (!tbl) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "tableNotFound", {}, parsedUrl, body) });
-      }
+      currentBet = 0;
 
-      const { rows: pRows } = await pool.query(
-        "SELECT * FROM poker_table_players WHERE table_id = $1 AND user_id = $2 LIMIT 1",
-        [tableId, user.id]
-      );
-      const player = pRows[0];
-      if (!player || player.status !== "joined") {
-        return sendJson(res, 403, { ok: false, message: trMsg(req, "notTableMember", {}, parsedUrl, body) });
-      }
-
-      if (act === "fold") {
-        await pool.query("UPDATE poker_table_players SET folded = TRUE WHERE id = $1", [player.id]);
-      } else if (act === "raise" && raiseAmt > 0) {
-        const pay = Math.min(Number(player.chips || 0), raiseAmt);
-        const newBet = Number(tbl.current_bet || 0) + pay;
-        await pool.query(
-          "UPDATE poker_table_players SET chips = chips - $1, current_bet = current_bet + $1 WHERE id = $2",
-          [pay, player.id]
-        );
-        await pool.query(
-          "UPDATE poker_tables SET pot = pot + $1, current_bet = $2 WHERE id = $3",
-          [pay, newBet, tableId]
-        );
-      } else if (act === "call") {
-        const diff = Math.max(0, Number(tbl.current_bet || 0) - Number(player.current_bet || 0));
-        const pay = Math.min(Number(player.chips || 0), diff);
-        await pool.query(
-          "UPDATE poker_table_players SET chips = chips - $1, current_bet = current_bet + $1 WHERE id = $2",
-          [pay, player.id]
-        );
-        await pool.query("UPDATE poker_tables SET pot = pot + $1 WHERE id = $2", [pay, tableId]);
-      } else if (act === "allin") {
-        const pay = Math.max(0, Number(player.chips || 0));
-        await pool.query(
-          "UPDATE poker_table_players SET chips = 0, current_bet = current_bet + $1, all_in = TRUE WHERE id = $2",
-          [pay, player.id]
-        );
-        await pool.query(
-          "UPDATE poker_tables SET pot = pot + $1, current_bet = GREATEST(current_bet, $2) WHERE id = $3",
-          [pay, Number(player.current_bet || 0) + pay, tableId]
-        );
-      }
-
-      const fullTable = await getFullTablePayload(tableId, user.id);
-      return sendJson(res, 200, { ok: true, table: fullTable });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  if (req.method === "POST" && path === "/api/poker/leave") {
-    try {
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      const tableId = Number(body.tableId);
-      const user = await getUserByEmail(email);
-      if (!user) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
-      }
-      await pool.query(
-        "UPDATE poker_table_players SET status = 'left' WHERE table_id = $1 AND user_id = $2",
-        [tableId, user.id]
-      );
-      return sendJson(res, 200, { ok: true });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  // --- FRIENDS ENDPOINTS (POSTGRESQL) ---
-  if (path === "/api/friends" && req.method === "GET") {
-    try {
-      const email = normalizeEmail(parsedUrl.searchParams.get("email"));
-      if (!email) {
-        return sendJson(res, 200, { ok: true, friends: [], incoming: [], outgoing: [] });
-      }
-      const user = await getUserByEmail(email);
-      if (!user) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl) });
-      }
-      const payload = await getFriendsPayloadForUser(user.id);
-      return sendJson(res, 200, { ok: true, ...payload });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  if (path === "/api/friends" && req.method === "POST") {
-    try {
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      const targetIdent = String(body.target || body.targetEmail || "").trim();
-      const me = await getUserByEmail(email);
-      if (!me) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
-      }
-      if (!targetIdent) {
-        return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
-      }
-      const targetUser = await findUserByEmailOrNickname(targetIdent);
-      if (!targetUser) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
-      }
-      if (Number(targetUser.id) !== Number(me.id)) {
-        await pool.query(
-          `INSERT INTO user_friends (user_id, friend_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-          [me.id, targetUser.id]
-        );
-        await pool.query(
-          `INSERT INTO user_friends (user_id, friend_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-          [targetUser.id, me.id]
-        );
-      }
-      const payload = await getFriendsPayloadForUser(me.id);
-      return sendJson(res, 200, {
-        ok: true,
-        message: trMsg(req, "friendAdded", {}, parsedUrl, body),
-        ...payload,
-      });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  if (path === "/api/friends/request" && req.method === "POST") {
-    try {
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      const targetIdent = String(body.targetEmail || body.target || "").trim();
-      const me = await getUserByEmail(email);
-      if (!me) return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
-      const target = await findUserByEmailOrNickname(targetIdent);
-      if (!target) return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
-      if (Number(target.id) === Number(me.id)) {
-        return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
-      }
-
-      await pool.query(
-        `INSERT INTO friend_requests (sender_id, target_id, status)
-         VALUES ($1, $2, 'pending')
-         ON CONFLICT (sender_id, target_id) DO UPDATE SET status = 'pending'`,
-        [me.id, target.id]
-      );
-      return sendJson(res, 200, { ok: true, message: trMsg(req, "friendAdded", {}, parsedUrl, body) });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  if (path === "/api/friends/respond" && req.method === "POST") {
-    try {
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      const requestId = Number(body.requestId);
-      const action = String(body.action || "").trim().toLowerCase();
-      const me = await getUserByEmail(email);
-      if (!me) return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
-
-      const { rows } = await pool.query(
-        "SELECT * FROM friend_requests WHERE id = $1 AND target_id = $2 LIMIT 1",
-        [requestId, me.id]
-      );
-      const reqRow = rows[0];
-      if (!reqRow) return sendJson(res, 404, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
-
-      if (action === "accept") {
-        await pool.query("UPDATE friend_requests SET status = 'accepted' WHERE id = $1", [requestId]);
-        await pool.query("INSERT INTO user_friends (user_id, friend_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
-          me.id,
-          reqRow.sender_id,
-        ]);
-        await pool.query("INSERT INTO user_friends (user_id, friend_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
-          reqRow.sender_id,
-          me.id,
-        ]);
+      if (tbl.game_type === "texas") {
+        if (nextRound === "preflop") {
+          nextRound = "flop";
+          community.push(deck.pop(), deck.pop(), deck.pop());
+        } else if (nextRound === "flop") {
+          nextRound = "turn";
+          community.push(deck.pop());
+        } else if (nextRound === "turn") {
+          nextRound = "river";
+          community.push(deck.pop());
+        } else {
+          nextRound = "showdown";
+        }
       } else {
-        await pool.query("UPDATE friend_requests SET status = 'declined' WHERE id = $1", [requestId]);
+        if (nextRound === "preflop") {
+          nextRound = "final_bet";
+        } else {
+          nextRound = "showdown";
+        }
       }
-      return sendJson(res, 200, { ok: true });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
 
-  if (path === "/api/friends/remove" && req.method === "POST") {
-    try {
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      const friendId = Number(body.friendId);
-      const me = await getUserByEmail(email);
-      if (!me) return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
-      await pool.query(
-        "DELETE FROM user_friends WHERE (user_id = $1 AND friend_id = $2) OR (user_id = $2 AND friend_id = $1)",
-        [me.id, friendId]
+      for (const pl of players) {
+        const fullCards = [
+          ...(Array.isArray(pl.hole_cards) ? pl.hole_cards : []),
+          ...community,
+          ...(tbl.shared_card ? [tbl.shared_card] : []),
+        ];
+        const ev = evaluateBestHand(fullCards);
+        pl.hand_rank_label = ev.label;
+        pl._score = ev.score;
+      }
+
+      if (nextRound === "showdown") {
+        alive.sort((a, b) => (b._score || 0) - (a._score || 0));
+        const winner = alive[0];
+        winner.chips += pot;
+        const winName = winner.nickname || winner.email;
+        summary = `Showdown Kazananı: ${winName} (${winner.hand_rank_label || "En İyi El"}) +${pot} çip`;
+        pot = 0;
+        nextTurnUserId = null;
+      } else {
+        const dealerId = tbl.dealer_user_id || tbl.owner_id;
+        nextTurnUserId = nextActiveSeatUserId(players, dealerId);
+      }
+    }
+
+    for (const pl of players) {
+      await client.query(
+        `UPDATE poker_table_players
+         SET chips = $1,
+             current_bet = $2,
+             folded = $3,
+             all_in = $4,
+             acted_this_round = $5,
+             hand_rank_label = $6
+         WHERE id = $7`,
+        [pl.chips, pl.current_bet, pl.folded, pl.all_in, pl.acted_this_round, pl.hand_rank_label || "", pl.id]
       );
-      return sendJson(res, 200, { ok: true });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
     }
+
+    await client.query(
+      `UPDATE poker_tables
+       SET current_round = $1,
+           pot = $2,
+           current_bet = $3,
+           current_turn_user_id = $4,
+           deck = $5::jsonb,
+           community_cards = $6::jsonb,
+           last_hand_summary = $7
+       WHERE id = $8`,
+      [
+        nextRound,
+        pot,
+        currentBet,
+        nextTurnUserId,
+        JSON.stringify(deck),
+        JSON.stringify(community),
+        summary,
+        tableId,
+      ]
+    );
+
+    await client.query("COMMIT");
+    return res.json({ ok: true, message: summary || "Hamle kaydedildi." });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    console.error("POST /api/poker/action error:", err);
+    return res.status(500).json({ ok: false, message: "Hamle işlenemedi." });
+  } finally {
+    client.release();
   }
-
-  // --- GROUPS ENDPOINTS (POSTGRESQL) ---
-  if (path === "/api/groups" && req.method === "GET") {
-    try {
-      const email = normalizeEmail(parsedUrl.searchParams.get("email"));
-      if (!email) {
-        return sendJson(res, 200, { ok: true, groups: [], invites: [] });
-      }
-      const user = await getUserByEmail(email);
-      if (!user) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl) });
-      }
-      const payload = await getGroupsPayloadForUser(user.id);
-      return sendJson(res, 200, { ok: true, ...payload });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  if (path === "/api/groups" && req.method === "POST") {
-    try {
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      const name = String(body.name || "").trim().slice(0, 80);
-      const me = await getUserByEmail(email);
-      if (!me) {
-        return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
-      }
-      if (!name) {
-        return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
-      }
-
-      const { rows } = await pool.query(
-        "INSERT INTO groups (owner_id, name, status) VALUES ($1, $2, 'active') RETURNING *",
-        [me.id, name]
-      );
-      const groupRow = rows[0];
-
-      await pool.query(
-        `INSERT INTO group_members (group_id, user_id, role, status, invited_by_user_id)
-         VALUES ($1, $2, 'owner', 'joined', $2)
-         ON CONFLICT (group_id, user_id) DO UPDATE SET status = 'joined', role = 'owner'`,
-        [groupRow.id, me.id]
-      );
-
-      const memberIdents = Array.isArray(body.members) ? body.members : parseIdentifierList(body.members);
-      for (const ident of memberIdents) {
-        const target = await findUserByEmailOrNickname(ident);
-        if (!target || Number(target.id) === Number(me.id)) continue;
-        await pool.query(
-          `INSERT INTO group_members (group_id, user_id, role, status, invited_by_user_id)
-           VALUES ($1, $2, 'member', 'joined', $3)
-           ON CONFLICT (group_id, user_id) DO NOTHING`,
-          [groupRow.id, target.id, me.id]
-        );
-      }
-
-      const payload = await getGroupsPayloadForUser(me.id);
-      return sendJson(res, 201, {
-        ok: true,
-        group: { id: groupRow.id, name: groupRow.name },
-        message: trMsg(req, "groupCreated", {}, parsedUrl, body),
-        ...payload,
-      });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  if (path === "/api/groups/invite" && req.method === "POST") {
-    try {
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      const groupId = Number(body.groupId);
-      const me = await getUserByEmail(email);
-      if (!me) return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
-
-      const idents = Array.isArray(body.emails) ? body.emails : parseIdentifierList(body.emails);
-      for (const ident of idents) {
-        const target = await findUserByEmailOrNickname(ident);
-        if (!target) continue;
-        await pool.query(
-          `INSERT INTO group_members (group_id, user_id, role, status, invited_by_user_id)
-           VALUES ($1, $2, 'member', 'invited', $3)
-           ON CONFLICT (group_id, user_id) DO NOTHING`,
-          [groupId, target.id, me.id]
-        );
-      }
-      return sendJson(res, 200, { ok: true, message: trMsg(req, "groupCreated", {}, parsedUrl, body) });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  if (path === "/api/groups/respond" && req.method === "POST") {
-    try {
-      const body = await readBody(req);
-      const email = normalizeEmail(body.email);
-      const groupId = Number(body.groupId);
-      const action = String(body.action || "").trim().toLowerCase();
-      const me = await getUserByEmail(email);
-      if (!me) return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
-
-      const nextStatus = action === "accept" ? "joined" : "declined";
-      await pool.query(
-        "UPDATE group_members SET status = $1 WHERE group_id = $2 AND user_id = $3",
-        [nextStatus, groupId, me.id]
-      );
-      return sendJson(res, 200, { ok: true });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  if (path.startsWith("/api/games/")) {
-    try {
-      const handled = await handleGamesApi({
-        req,
-        res,
-        path,
-        parsedUrl,
-        readBody,
-        sendJson,
-        trMsg,
-        helpers: {
-          normalizeEmail,
-          getUserByEmail,
-          getPublicName,
-          parseIdentifierList,
-          findUserByEmailOrNickname,
-        },
-      });
-      if (handled !== false) return;
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        message: trMsg(req, "serverError", {}, parsedUrl),
-        detail: err.message,
-      });
-    }
-  }
-
-  return sendJson(res, 404, { ok: false, message: "Not found" });
 });
 
-server.on("error", (err) => {
-  if (err && err.code === "EADDRINUSE") {
-    console.error(`Port ${PORT} is already in use.`);
-    process.exit(1);
+app.post("/api/poker/leave", async (req, res) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const tableId = Number(req.body.tableId || 0);
+    if (!email || !tableId) return res.status(400).json({ ok: false, message: "Geçersiz parametre." });
+
+    const meRes = await pool.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
+    const me = meRes.rows[0];
+    if (!me) return res.status(404).json({ ok: false, message: "Kullanıcı bulunamadı." });
+
+    await pool.query(
+      `UPDATE poker_table_players
+       SET status = 'left', folded = TRUE
+       WHERE table_id = $1 AND user_id = $2`,
+      [tableId, me.id]
+    );
+
+    const activeRem = await pool.query(
+      "SELECT COUNT(*)::int AS cnt FROM poker_table_players WHERE table_id = $1 AND status = 'joined'",
+      [tableId]
+    );
+    if ((activeRem.rows[0]?.cnt ?? 0) === 0) {
+      await pool.query("UPDATE poker_tables SET status = 'finished' WHERE id = $1", [tableId]);
+    }
+
+    return res.json({ ok: true, message: "Masadan ayrıldınız." });
+  } catch (err) {
+    console.error("POST /api/poker/leave error:", err);
+    return res.status(500).json({ ok: false, message: "Masadan çıkılamadı." });
   }
-  console.error("Server error:", err);
-  process.exit(1);
 });
 
-ensureTables()
+/* ==================== SUNUCU BAŞLATMA ==================== */
+
+initSchema()
   .then(() => {
-    server.listen(PORT, "0.0.0.0", () => {
-      console.log(`Server listening on port ${PORT}`);
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Salomanje API listening on port ${PORT}`);
     });
   })
   .catch((err) => {
-    console.error("Database schema initialization failed:", err);
+    console.error("Veritabanı başlatma hatası:", err);
     process.exit(1);
   });
