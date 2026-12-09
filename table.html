@@ -591,16 +591,62 @@
 
       if (canDealNow && tbl.status !== "finished") {
         if (tbl.status === "lobby" || (tbl.current_round === "showdown" && tbl.dealing_step === "betting")) {
-          const startBtn = document.createElement("button");
-          startBtn.type = "button";
-          startBtn.className = "btn btn-start";
-          startBtn.textContent = tbl.status === "lobby" ? t("startOpen") : t("dealNextHand");
-          startBtn.addEventListener("click", () => startHandWithMode(tbl.id, "open"));
-          panel.appendChild(startBtn);
+          if (isZ) {
+            const openBtn = document.createElement("button");
+            openBtn.type = "button";
+            openBtn.className = "btn btn-start";
+            openBtn.textContent = tbl.status === "lobby" ? "Açık Başlat" : "Açık Dağıt";
+            openBtn.addEventListener("click", () => startHandWithMode(tbl.id, "open"));
+            panel.appendChild(openBtn);
+
+            const closedBtn = document.createElement("button");
+            closedBtn.type = "button";
+            closedBtn.className = "btn btn-warn";
+            closedBtn.textContent = tbl.status === "lobby" ? "Kapalı Başlat" : "Kapalı Dağıt";
+            closedBtn.addEventListener("click", () => startHandWithMode(tbl.id, "closed"));
+            panel.appendChild(closedBtn);
+          } else {
+            const startBtn = document.createElement("button");
+            startBtn.type = "button";
+            startBtn.className = "btn btn-start";
+            startBtn.textContent = tbl.status === "lobby" ? "Oyunu Başlat" : t("dealNextHand");
+            startBtn.addEventListener("click", () => startHandWithMode(tbl.id, "open"));
+            panel.appendChild(startBtn);
+          }
         }
       }
 
       if (
+        tbl.status === "in_progress" &&
+        isClosedDrawPhase &&
+        tbl.current_turn_user_id === myId &&
+        mePlayer &&
+        !mePlayer.folded
+      ) {
+        const drawBtn = document.createElement("button");
+        drawBtn.type = "button";
+        drawBtn.className = "btn btn-start";
+        drawBtn.textContent =
+          selectedDropIndices.size > 0
+            ? `Kart Değiştir (${selectedDropIndices.size})`
+            : "Kart Değiştirmeden Geç";
+        drawBtn.onclick = async () => {
+          const drops = Array.from(selectedDropIndices);
+          selectedDropIndices.clear();
+          await sendAction(tbl.id, "draw", 0, drops);
+        };
+
+        const foldBtn = document.createElement("button");
+        foldBtn.type = "button";
+        foldBtn.className = "btn btn-danger";
+        foldBtn.textContent = t("fold");
+        foldBtn.onclick = () => {
+          selectedDropIndices.clear();
+          sendAction(tbl.id, "fold", 0);
+        };
+
+        panel.append(drawBtn, foldBtn);
+      } else if (
         tbl.status === "in_progress" &&
         tbl.dealing_step === "betting" &&
         tbl.current_round !== "showdown" &&
@@ -677,11 +723,11 @@
       await loadTableState();
     }
 
-    async function sendAction(tableIdVal, action, raiseAmount) {
+    async function sendAction(tableIdVal, action, raiseAmount, dropIndices = []) {
       const res = await fetch("/api/poker/action", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: myEmail, tableId: tableIdVal, action, raiseAmount }),
+        body: JSON.stringify({ email: myEmail, tableId: tableIdVal, action, raiseAmount, dropIndices }),
       });
       const data = await res.json();
       setTableFeedback(data.message || "", data.ok ? "success" : "error");

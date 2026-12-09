@@ -145,6 +145,9 @@ async function initSchema() {
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
 
+      ALTER TABLE poker_tables ADD COLUMN IF NOT EXISTS deck JSONB NOT NULL DEFAULT '[]'::jsonb;
+      ALTER TABLE poker_tables ADD COLUMN IF NOT EXISTS shared_card TEXT DEFAULT '';
+
       CREATE TABLE IF NOT EXISTS poker_table_players (
         id SERIAL PRIMARY KEY,
         table_id INTEGER NOT NULL REFERENCES poker_tables(id) ON DELETE CASCADE,
@@ -162,6 +165,13 @@ async function initSchema() {
         created_at TIMESTAMPTZ DEFAULT NOW(),
         UNIQUE (table_id, user_id)
       );
+
+      ALTER TABLE poker_table_players ADD COLUMN IF NOT EXISTS current_bet INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE poker_table_players ADD COLUMN IF NOT EXISTS folded BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE poker_table_players ADD COLUMN IF NOT EXISTS all_in BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE poker_table_players ADD COLUMN IF NOT EXISTS acted_this_round BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE poker_table_players ADD COLUMN IF NOT EXISTS hole_cards JSONB NOT NULL DEFAULT '[]'::jsonb;
+      ALTER TABLE poker_table_players ADD COLUMN IF NOT EXISTS hand_rank_label TEXT DEFAULT '';
     `);
   } finally {
     client.release();
@@ -1103,6 +1113,7 @@ app.post("/api/poker/start", async (req, res) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
     const tableId = Number(req.body.tableId || 0);
+    const reqMode = String(req.body.mode || "open").trim().toLowerCase() === "closed" ? "closed" : "open";
 
     const meRes = await client.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
     const me = meRes.rows[0];
@@ -1133,6 +1144,7 @@ app.post("/api/poker/start", async (req, res) => {
     const isZ = tbl.game_type === "zpoker";
     const holeCount = isZ ? 5 : 2;
     const sharedCard = isZ ? deck.pop() : "";
+    const isClosedZ = isZ && reqMode === "closed";
 
     const nextHandNo = Number(tbl.hand_number || 0) + 1;
     const prevDealerId = tbl.dealer_user_id || tbl.owner_id;
@@ -1158,12 +1170,15 @@ app.post("/api/poker/start", async (req, res) => {
       }
 
       let bet = 0;
-      if (i === sbIdx) bet = Math.min(p.chips, sbAmount);
-      if (i === bbIdx) bet = Math.min(p.chips, bbAmount);
+      if (!isClosedZ) {
+        if (i === sbIdx) bet = Math.min(p.chips, sbAmount);
+        if (i === bbIdx) bet = Math.min(p.chips, bbAmount);
+      }
       const remChips = p.chips - bet;
       pot += bet;
 
-      const evalRes = evaluateBestHand(hole);
+      const evalCards = isZ && sharedCard ? [...hole, sharedCard] : hole;
+      const evalRes = evaluateBestHand(evalCards);
       await client.query(
         `UPDATE poker_table_players
          SET chips = $1,
@@ -1178,27 +1193,36 @@ app.post("/api/poker/start", async (req, res) => {
       );
     }
 
+    const initialRound = isClosedZ ? "draw" : "preflop";
+    const initialStep = isClosedZ ? "drawing_closed" : "betting";
+    const initialBet = isClosedZ ? 0 : bbAmount;
+    const firstActorId = isClosedZ
+      ? activePlayers[(activePlayers.findIndex((p) => p.user_id === dealerPlayer.user_id) + 1) % activePlayers.length].user_id
+      : activePlayers[utgIdx].user_id;
+
     await client.query(
       `UPDATE poker_tables
        SET status = 'in_progress',
-           current_round = 'preflop',
-           dealing_step = 'betting',
-           hand_number = $1,
-           pot = $2,
-           current_bet = $3,
-           dealer_user_id = $4,
-           current_turn_user_id = $5,
-           deck = $6::jsonb,
+           current_round = $1,
+           dealing_step = $2,
+           hand_number = $3,
+           pot = $4,
+           current_bet = $5,
+           dealer_user_id = $6,
+           current_turn_user_id = $7,
+           deck = $8::jsonb,
            community_cards = '[]'::jsonb,
-           shared_card = $7,
+           shared_card = $9,
            last_hand_summary = ''
-       WHERE id = $8`,
+       WHERE id = $10`,
       [
+        initialRound,
+        initialStep,
         nextHandNo,
         pot,
-        bbAmount,
+        initialBet,
         dealerPlayer.user_id,
-        activePlayers[utgIdx].user_id,
+        firstActorId,
         JSON.stringify(deck),
         sharedCard,
         tableId,
@@ -1206,7 +1230,8 @@ app.post("/api/poker/start", async (req, res) => {
     );
 
     await client.query("COMMIT");
-    return res.json({ ok: true, message: `El #${nextHandNo} başladı.` });
+    const modeLabel = isZ ? (isClosedZ ? " (Kapalı)" : " (Açık)") : "";
+    return res.json({ ok: true, message: `El #${nextHandNo}${modeLabel} başladı.` });
   } catch (err) {
     await client.query("ROLLBACK");
     console.error("POST /api/poker/start error:", err);
@@ -1251,16 +1276,35 @@ app.post("/api/poker/action", async (req, res) => {
     );
     const players = pRes.rows;
     const actor = players.find((p) => p.user_id === me.id);
-    if (!actor || actor.folded || actor.all_in) {
+    if (!actor || actor.folded || (actor.all_in && action !== "draw")) {
       await client.query("ROLLBACK");
       return res.status(400).json({ ok: false, message: "Hamle yapamazsınız." });
     }
 
     let pot = Number(tbl.pot || 0);
     let currentBet = Number(tbl.current_bet || 0);
+    let deck = Array.isArray(tbl.deck) ? [...tbl.deck] : [];
+    const community = Array.isArray(tbl.community_cards) ? [...tbl.community_cards] : [];
 
     if (action === "fold") {
       actor.folded = true;
+      actor.acted_this_round = true;
+    } else if (action === "draw") {
+      if (tbl.dealing_step !== "drawing_closed" && tbl.current_round !== "draw") {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ ok: false, message: "Şu an kart değiştirme aşamasında değil." });
+      }
+      const drops = Array.isArray(req.body.dropIndices)
+        ? [...new Set(req.body.dropIndices.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n >= 0 && n < 5))]
+        : [];
+      const hand = Array.isArray(actor.hole_cards) ? [...actor.hole_cards] : [];
+      const kept = hand.filter((_, idx) => !drops.includes(idx));
+      while (kept.length < hand.length && deck.length > 0) {
+        kept.push(deck.pop());
+      }
+      actor.hole_cards = kept;
+      const evalCards = tbl.game_type === "zpoker" && tbl.shared_card ? [...kept, tbl.shared_card] : [...kept, ...community];
+      actor.hand_rank_label = evaluateBestHand(evalCards).label;
       actor.acted_this_round = true;
     } else if (action === "check") {
       if (Number(actor.current_bet) < currentBet) {
@@ -1322,9 +1366,9 @@ app.post("/api/poker/action", async (req, res) => {
       for (const pl of players) {
         await client.query(
           `UPDATE poker_table_players
-           SET chips = $1, current_bet = 0, folded = $2, all_in = $3, acted_this_round = FALSE
-           WHERE id = $4`,
-          [pl.chips, pl.folded, pl.all_in, pl.id]
+           SET chips = $1, current_bet = 0, folded = $2, all_in = $3, acted_this_round = FALSE, hole_cards = $4::jsonb
+           WHERE id = $5`,
+          [pl.chips, pl.folded, pl.all_in, JSON.stringify(Array.isArray(pl.hole_cards) ? pl.hole_cards : []), pl.id]
         );
       }
 
@@ -1335,25 +1379,36 @@ app.post("/api/poker/action", async (req, res) => {
              pot = 0,
              current_bet = 0,
              current_turn_user_id = NULL,
-             last_hand_summary = $1
-         WHERE id = $2`,
-        [summary, tableId]
+             deck = $1::jsonb,
+             last_hand_summary = $2
+         WHERE id = $3`,
+        [JSON.stringify(deck), summary, tableId]
       );
 
       await client.query("COMMIT");
       return res.json({ ok: true, message: summary });
     }
 
-    const canAct = alive.filter((p) => !p.all_in && p.chips > 0);
+    const isDrawStep = tbl.dealing_step === "drawing_closed" || tbl.current_round === "draw";
+    const canAct = isDrawStep
+      ? alive
+      : alive.filter((p) => !p.all_in && p.chips > 0);
     const roundComplete =
       canAct.length === 0 ||
-      canAct.every((p) => p.acted_this_round && Number(p.current_bet) === currentBet);
+      (isDrawStep
+        ? canAct.every((p) => p.acted_this_round)
+        : canAct.every((p) => p.acted_this_round && Number(p.current_bet) === currentBet));
 
     let nextRound = tbl.current_round;
-    let deck = Array.isArray(tbl.deck) ? [...tbl.deck] : [];
-    let community = Array.isArray(tbl.community_cards) ? [...tbl.community_cards] : [];
+    let nextStep = tbl.dealing_step;
     let summary = tbl.last_hand_summary || "";
-    let nextTurnUserId = nextActiveSeatUserId(players, actor.user_id);
+    let nextTurnUserId = isDrawStep
+      ? (() => {
+          const ordered = alive.sort((a, b) => a.seat_number - b.seat_number);
+          const idx = ordered.findIndex((p) => p.user_id === actor.user_id);
+          return ordered[(idx + 1) % ordered.length].user_id;
+        })()
+      : nextActiveSeatUserId(players, actor.user_id);
 
     if (roundComplete) {
       for (const pl of players) {
@@ -1375,11 +1430,17 @@ app.post("/api/poker/action", async (req, res) => {
         } else {
           nextRound = "showdown";
         }
+        nextStep = "betting";
       } else {
-        if (nextRound === "preflop") {
+        if (nextRound === "draw") {
           nextRound = "final_bet";
+          nextStep = "betting";
+        } else if (nextRound === "preflop") {
+          nextRound = "final_bet";
+          nextStep = "betting";
         } else {
           nextRound = "showdown";
+          nextStep = "betting";
         }
       }
 
@@ -1416,24 +1477,36 @@ app.post("/api/poker/action", async (req, res) => {
              folded = $3,
              all_in = $4,
              acted_this_round = $5,
-             hand_rank_label = $6
-         WHERE id = $7`,
-        [pl.chips, pl.current_bet, pl.folded, pl.all_in, pl.acted_this_round, pl.hand_rank_label || "", pl.id]
+             hole_cards = $6::jsonb,
+             hand_rank_label = $7
+         WHERE id = $8`,
+        [
+          pl.chips,
+          pl.current_bet,
+          pl.folded,
+          pl.all_in,
+          pl.acted_this_round,
+          JSON.stringify(Array.isArray(pl.hole_cards) ? pl.hole_cards : []),
+          pl.hand_rank_label || "",
+          pl.id,
+        ]
       );
     }
 
     await client.query(
       `UPDATE poker_tables
        SET current_round = $1,
-           pot = $2,
-           current_bet = $3,
-           current_turn_user_id = $4,
-           deck = $5::jsonb,
-           community_cards = $6::jsonb,
-           last_hand_summary = $7
-       WHERE id = $8`,
+           dealing_step = $2,
+           pot = $3,
+           current_bet = $4,
+           current_turn_user_id = $5,
+           deck = $6::jsonb,
+           community_cards = $7::jsonb,
+           last_hand_summary = $8
+       WHERE id = $9`,
       [
         nextRound,
+        nextStep,
         pot,
         currentBet,
         nextTurnUserId,
