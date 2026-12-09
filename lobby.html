@@ -326,8 +326,7 @@
               <label for="gameVariant" id="lblVariant">Oyun Türü</label>
               <select id="gameVariant" onchange="toggleVariantOptions()">
                 <option value="texas">Texas Hold'em</option>
-                <option value="zpoker_open">zPoker (Sonraki El AÇIK)</option>
-                <option value="zpoker_6_closed">zPoker 6-Kart (Sonraki El KAPALI)</option>
+                <option value="zpoker">zPoker</option>
               </select>
             </div>
             <div class="field">
@@ -580,7 +579,7 @@
     function toggleVariantOptions() {
       const variant = document.getElementById("gameVariant").value;
       const seatsSelect = document.getElementById("maxSeats");
-      if (variant === "zpoker_6_closed") {
+      if (variant === "zpoker") {
         seatsSelect.value = "6";
       }
     }
