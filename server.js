@@ -316,16 +316,17 @@ app.post("/api/auth/login", async (req, res) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
-    if (!email || !password) {
+    const skipPassword = process.env.SKIP_PASSWORD === "true";
+
+    if (!email || (!skipPassword && !password)) {
       return res.status(400).json({ ok: false, message: "E-posta ve şifre gerekli." });
     }
 
     const found = await pool.query("SELECT * FROM users WHERE LOWER(email) = $1 LIMIT 1", [email]);
     const user = found.rows[0];
-    const skipPassword = process.env.SKIP_PASSWORD === "true";
-	if (!user || (!skipPassword && !verifyPassword(password, user.password_hash))) {
-  	  return res.status(401).json({ ok: false, message: "E-posta veya şifre hatalı." });
-	}
+    if (!user || (!skipPassword && !verifyPassword(password, user.password_hash))) {
+      return res.status(401).json({ ok: false, message: "E-posta veya şifre hatalı." });
+    }
 
     return res.json({
       ok: true,
