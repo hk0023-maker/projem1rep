@@ -22,6 +22,90 @@ const pool = new Pool({
 app.use(express.json({ limit: "5mb" }));
 app.use(express.static(__dirname));
 
+const { handleGamesApi } = require("./gamesEngine");
+
+function readRawBody(req) {
+  return new Promise((resolve, reject) => {
+    if (req.body && typeof req.body === "object") {
+      return resolve(req.body);
+    }
+    let raw = "";
+    req.on("data", (chunk) => {
+      raw += chunk;
+    });
+    req.on("end", () => {
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function sendJson(res, statusCode, payload) {
+  res.status(statusCode).json(payload);
+}
+
+function trMsg(_req, key, params = {}) {
+  const map = {
+    userNotFound: "Kullanıcı bulunamadı.",
+    tableNotFound: "Oda bulunamadı.",
+    notTableMember: "Bu odanın üyesi değilsiniz.",
+    cannotAct: "Bu işlemi yapma yetkiniz yok.",
+    invalidAction: "Geçersiz işlem.",
+    notBettingPhase: "Oda şu an aktif değil.",
+    notYourTurn: "Sıra sizde değil.",
+    tableCreated: `${params.title || "Oda"} oluşturuldu.`,
+    tableInviteDeclined: "Davet reddedildi.",
+    tableJoinedSeat: "Odaya katıldınız.",
+  };
+  return map[key] || "İşlem başarısız oldu.";
+}
+
+const gamesHelpers = {
+  normalizeEmail: (v) => String(v || "").trim().toLowerCase(),
+  getUserByEmail: async (email) => {
+    if (!email) return null;
+    const r = await pool.query("SELECT * FROM users WHERE LOWER(email) = $1 LIMIT 1", [email]);
+    return r.rows[0] || null;
+  },
+  getPublicName: (u) => (u && (u.nickname || u.email)) || "Oyuncu",
+  parseIdentifierList: (val) => {
+    if (Array.isArray(val)) return val.map((x) => String(x || "").trim()).filter(Boolean);
+    return String(val || "")
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean);
+  },
+  findUserByEmailOrNickname: (ident) => findUserByIdentifier(pool, ident),
+};
+
+app.use("/api/games", async (req, res, next) => {
+  try {
+    const parsedUrl = new URL(req.originalUrl, `http://${req.headers.host || "localhost"}`);
+    const handled = await handleGamesApi({
+      req,
+      res,
+      path: parsedUrl.pathname,
+      parsedUrl,
+      readBody: readRawBody,
+      sendJson,
+      trMsg,
+      helpers: gamesHelpers,
+    });
+    if (handled === false) return next();
+  } catch (err) {
+    console.error("/api/games error:", err);
+    if (!res.headersSent) {
+      res.status(500).json({ ok: false, message: "Oyun servisi hatası." });
+    }
+  }
+});
+
+
 /* ==================== YARDIMCI FONKSİYONLAR ==================== */
 
 function hashPassword(password) {
