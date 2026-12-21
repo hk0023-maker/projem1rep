@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -47,7 +48,7 @@
   <div class="container">
     <h1>Oyunlar</h1>
 
-    <div class="card">
+    <div class="card" id="createRoomCard">
       <h3>Yeni Oyun Odası Oluştur</h3>
       <div class="row">
         <input id="emailInput" type="email" placeholder="E-posta" />
@@ -70,7 +71,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="overviewCard">
       <h3>Davetler ve Aktif Odalar</h3>
       <div id="invitesBox"></div>
       <div id="roomsBox"></div>
@@ -82,6 +83,7 @@
       <div class="row" style="margin-bottom: 10px;">
         <button id="startGameBtn" type="button">Başlat / Yeniden Başlat</button>
         <button id="finishGameBtn" type="button" class="secondary">Bitir</button>
+        <button id="backToRoomsBtn" type="button" class="secondary">Odalar</button>
       </div>
       <div id="gameBoardContainer"></div>
       <h4>Kayıtlar</h4>
@@ -92,7 +94,15 @@
   <script>
     const params = new URLSearchParams(location.search);
     const emailEl = document.getElementById("emailInput");
-    emailEl.value = params.get("email") || localStorage.getItem("userEmail") || "";
+    const savedUser = (() => {
+      try {
+        return JSON.parse(localStorage.getItem("salomanje_user") || sessionStorage.getItem("projem_user") || "{}");
+      } catch {
+        return {};
+      }
+    })();
+
+    emailEl.value = params.get("email") || savedUser.email || localStorage.getItem("userEmail") || "";
 
     let currentRoomId = Number(params.get("roomId") || 0) || null;
     let currentRoom = null;
@@ -113,9 +123,47 @@
       return res.json();
     }
 
+    function setDirectSoloLayout(isDirectMinesweeper) {
+      document.getElementById("createRoomCard").style.display = isDirectMinesweeper ? "none" : "block";
+      document.getElementById("overviewCard").style.display = isDirectMinesweeper ? "none" : "block";
+    }
+
+    async function ensureQuickMinesweeperRoom() {
+      const quick = String(params.get("quick") || params.get("game") || "").toLowerCase();
+      const modeParam = String(params.get("mode") || "").toLowerCase();
+      const isDirect = !currentRoomId && (quick === "minesweeper" || (quick === "mines" && modeParam === "solo"));
+      if (!isDirect) return false;
+
+      setDirectSoloLayout(true);
+      const email = getEmail();
+      if (!email) return false;
+
+      const data = await api("/api/games/create", {
+        method: "POST",
+        body: JSON.stringify({
+          email,
+          gameType: "minesweeper",
+          mode: "solo",
+          title: "Mayın Tarlası 10x10",
+        }),
+      });
+      if (data.ok && data.room) {
+        currentRoomId = data.room.id;
+        currentRoom = data.room;
+        renderRoom();
+        return true;
+      }
+      return false;
+    }
+
     async function loadOverview() {
       const email = getEmail();
       if (!email) return;
+
+      if (await ensureQuickMinesweeperRoom()) {
+        return;
+      }
+
       const data = await api(`/api/games/overview?email=${encodeURIComponent(email)}`);
       if (!data.ok) return;
 
@@ -160,6 +208,7 @@
       const data = await api(`/api/games/room?email=${encodeURIComponent(getEmail())}&roomId=${roomId}`);
       if (!data.ok) return;
       currentRoom = data.room;
+      setDirectSoloLayout(currentRoom.game_type === "minesweeper" && currentRoom.mode === "solo");
       renderRoom();
     };
 
@@ -187,8 +236,8 @@
       const canvas = document.getElementById("minesCanvas");
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
-      const size = state.size || 10;
       const board = state.board || [];
+      const size = Number(state.size) || Math.round(Math.sqrt(board.length)) || 10;
       const pad = 10;
       const gap = 4;
       const cellPx = (canvas.width - pad * 2 - gap * (size - 1)) / size;
@@ -434,8 +483,18 @@
       const data = await api("/api/games/create", { method: "POST", body: JSON.stringify(payload) });
       if (data.ok && data.room) {
         currentRoomId = data.room.id;
+        setDirectSoloLayout(data.room.game_type === "minesweeper" && data.room.mode === "solo");
         await loadOverview();
       }
+    });
+
+    document.getElementById("backToRoomsBtn").addEventListener("click", () => {
+      currentRoomId = null;
+      currentRoom = null;
+      history.replaceState(null, "", "/games.html");
+      setDirectSoloLayout(false);
+      renderRoom();
+      loadOverview();
     });
 
     document.getElementById("refreshBtn").addEventListener("click", loadOverview);
@@ -446,4 +505,5 @@
   </script>
 </body>
 </html>
-```[cite: 4, 5]
+```[cite: 3]
+

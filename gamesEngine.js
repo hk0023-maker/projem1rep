@@ -85,12 +85,31 @@ function scoreDiceRoll(dice) {
   return sum;
 }
 
-function createMineBoard(size = 8, mineCount = 10) {
+function createMineBoard(size = 10, mineCount = 14, safeIndex = -1) {
   const total = size * size;
-  const mineSet = new Set();
-  while (mineSet.size < mineCount) {
-    mineSet.add(Math.floor(Math.random() * total));
+  const forbidden = new Set();
+  if (safeIndex >= 0 && safeIndex < total) {
+    forbidden.add(safeIndex);
+    const sr = Math.floor(safeIndex / size);
+    const sc = safeIndex % size;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr = sr + dr;
+        const nc = sc + dc;
+        if (nr >= 0 && nr < size && nc >= 0 && nc < size) {
+          forbidden.add(nr * size + nc);
+        }
+      }
+    }
   }
+
+  const mineSet = new Set();
+  const actualMines = Math.min(mineCount, Math.max(1, total - forbidden.size - 1));
+  while (mineSet.size < actualMines) {
+    const idx = Math.floor(Math.random() * total);
+    if (!forbidden.has(idx)) mineSet.add(idx);
+  }
+
   const board = Array.from({ length: total }, (_, idx) => ({
     mine: mineSet.has(idx),
     revealed: false,
@@ -119,13 +138,15 @@ function createMineBoard(size = 8, mineCount = 10) {
   return board;
 }
 
-function revealMineRecursive(board, startIdx, size = 8) {
+function revealMineRecursive(board, startIdx, size = 10) {
   const stack = [startIdx];
+  const opened = [];
   while (stack.length > 0) {
     const idx = stack.pop();
     const cell = board[idx];
     if (!cell || cell.revealed || cell.flagged) continue;
     cell.revealed = true;
+    opened.push(idx);
     if (!cell.mine && cell.adj === 0) {
       const r = Math.floor(idx / size);
       const c = idx % size;
@@ -142,6 +163,7 @@ function revealMineRecursive(board, startIdx, size = 8) {
       }
     }
   }
+  return opened;
 }
 
 function createMemoryDeck() {
@@ -227,15 +249,26 @@ function initializeGameState(room) {
   }
 
   if (room.game_type === "minesweeper") {
-    const board = createMineBoard(8, 10);
+    const size = 10;
+    const mineCount = 14;
+    const board = createMineBoard(size, mineCount, -1);
     for (const p of joined) p.score = 0;
     room.status = "active";
     room.current_turn_user_id = firstTurnId;
     room.state = {
+      size,
+      mine_count: mineCount,
+      armed: false,
       board,
       opened_count: 0,
-      safe_total: 54,
-      summary: "Open safe tiles without hitting a mine.",
+      safe_total: size * size - mineCount,
+      combo: 0,
+      multiplier: 1,
+      pulse_charges: 1,
+      pulse_cells: [],
+      last_opened: [],
+      exploded_index: null,
+      summary: "Block Champ Modu (10x10): Güvenli blokları aç, kombo zinciri kur.",
       winner_name: null,
       logs,
     };
@@ -592,36 +625,145 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
     }
 
     if (room.game_type === "minesweeper") {
+      const st = room.state;
+      const size = st.size || 10;
+      const board = st.board || [];
+
+      if (act === "pulse_scan") {
+        if ((st.pulse_charges || 0) <= 0) {
+          return sendJson(res, 400, { ok: false, message: "Tarama hakkı kalmadı." });
+        }
+        const candidates = board
+          .map((c, i) => ({ c, i }))
+          .filter(({ c }) => !c.revealed && !c.flagged && !c.mine)
+          .map(({ i }) => i);
+        const pivot = candidates[Math.floor(Math.random() * candidates.length)];
+        const highlighted = [];
+        if (pivot !== undefined) {
+          const pr = Math.floor(pivot / size);
+          const pc = pivot % size;
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              const nr = pr + dr;
+              const nc = pc + dc;
+              if (nr >= 0 && nr < size && nc >= 0 && nc < size) {
+                const nIdx = nr * size + nc;
+                if (!board[nIdx].revealed && !board[nIdx].mine) highlighted.push(nIdx);
+              }
+            }
+          }
+        }
+        st.pulse_charges -= 1;
+        st.pulse_cells = highlighted;
+        st.summary = "Nabız taraması güvenli hücreleri işaretledi.";
+        return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
+      }
+
       const cellIdx = Number(body.cellIndex);
-      const board = room.state.board || [];
       if (!Number.isInteger(cellIdx) || cellIdx < 0 || cellIdx >= board.length) {
         return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
       }
       const cell = board[cellIdx];
+
       if (act === "flag_cell") {
         if (!cell.revealed) cell.flagged = !cell.flagged;
         return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
       }
+
+      if (act === "chord_cell") {
+        if (!cell.revealed || cell.adj <= 0) {
+          return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
+        }
+        const r = Math.floor(cellIdx / size);
+        const c = cellIdx % size;
+        const neighbors = [];
+        let flaggedCount = 0;
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < size && nc >= 0 && nc < size) {
+              const nIdx = nr * size + nc;
+              neighbors.push(nIdx);
+              if (board[nIdx].flagged) flaggedCount += 1;
+            }
+          }
+        }
+        if (flaggedCount !== cell.adj) {
+          return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
+        }
+        const allOpened = [];
+        for (const nIdx of neighbors) {
+          const nb = board[nIdx];
+          if (nb.revealed || nb.flagged) continue;
+          if (nb.mine) {
+            nb.revealed = true;
+            st.exploded_index = nIdx;
+            for (const x of board) x.revealed = true;
+            room.status = "finished";
+            st.combo = 0;
+            st.multiplier = 1;
+            st.summary = "Zincirleme açılışta mayına basıldı!";
+            return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
+          }
+          allOpened.push(...revealMineRecursive(board, nIdx, size));
+        }
+        if (allOpened.length) {
+          st.combo = (st.combo || 0) + 1;
+          st.multiplier = Math.min(5, 1 + Math.floor(st.combo / 3));
+          const gained = allOpened.length * 15 * st.multiplier;
+          actor.score = (actor.score || 0) + gained;
+          st.last_opened = allOpened;
+          st.pulse_cells = (st.pulse_cells || []).filter((idx) => !allOpened.includes(idx));
+          st.summary = `+${gained} puan (${allOpened.length} blok · x${st.multiplier})`;
+        }
+        const openedCount = board.filter((x) => x.revealed && !x.mine).length;
+        st.opened_count = openedCount;
+        if (openedCount >= st.safe_total) {
+          room.status = "finished";
+          room.state.winner_name = actor.display_name;
+          st.summary = `Alan temizlendi! Skor: ${actor.score}`;
+        }
+        return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
+      }
+
       if (act === "open_cell") {
         if (cell.flagged || cell.revealed) {
           return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
         }
-        if (cell.mine) {
-          cell.revealed = true;
-          for (const c of board) c.revealed = true;
+        if (!st.armed) {
+          const fresh = createMineBoard(size, st.mine_count || 14, cellIdx);
+          for (let i = 0; i < board.length; i++) board[i] = fresh[i];
+          st.armed = true;
+        }
+        const target = board[cellIdx];
+        if (target.mine) {
+          target.revealed = true;
+          st.exploded_index = cellIdx;
+          for (const x of board) x.revealed = true;
           room.status = "finished";
-          room.state.summary = "Boom! Hit a mine.";
-          room.state.logs.push(`${actor.display_name} hit a mine.`);
+          st.combo = 0;
+          st.multiplier = 1;
+          st.summary = "Boom! Mayına denk geldin.";
+          st.logs.push(`${actor.display_name} hit a mine.`);
           return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
         }
-        revealMineRecursive(board, cellIdx, 8);
-        const openedCount = board.filter((c) => c.revealed && !c.mine).length;
-        room.state.opened_count = openedCount;
-        actor.score = openedCount * 10;
-        if (openedCount >= room.state.safe_total) {
+        const opened = revealMineRecursive(board, cellIdx, size);
+        st.combo = (st.combo || 0) + 1;
+        st.multiplier = Math.min(5, 1 + Math.floor(st.combo / 3));
+        const bonus = opened.length >= 5 ? opened.length * 10 : 0;
+        const gained = (opened.length * 15 + bonus) * st.multiplier;
+        actor.score = (actor.score || 0) + gained;
+        st.last_opened = opened;
+        st.pulse_cells = (st.pulse_cells || []).filter((idx) => !opened.includes(idx));
+        const openedCount = board.filter((x) => x.revealed && !x.mine).length;
+        st.opened_count = openedCount;
+        st.summary = `+${gained} puan (Kombo x${st.multiplier})`;
+        if (openedCount >= st.safe_total) {
           room.status = "finished";
           room.state.winner_name = actor.display_name;
-          room.state.summary = "Minefield cleared!";
+          st.summary = `Alan temizlendi! Skor: ${actor.score}`;
         }
         return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
       }
@@ -739,3 +881,4 @@ module.exports = {
   SOLO_CAPABLE_GAMES,
   handleGamesApi,
 };
+```[cite: 4]
