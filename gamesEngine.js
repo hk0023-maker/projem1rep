@@ -15,6 +15,8 @@ const SOLO_CAPABLE_GAMES = new Set([
   "guess",
 ]);
 
+const SOLO_ONLY_GAMES = new Set(["minesweeper"]);
+
 const MEMORY_SYMBOLS = ["♠", "♥", "♦", "♣", "★", "☀", "☾", "⚡"];
 
 const RPS_WINS = {
@@ -206,7 +208,7 @@ function evaluateBullsAndCows(secret, guess) {
 function initializeGameState(room) {
   const joined = room.players.filter((p) => p.status === "joined");
   const firstTurnId = joined[0] ? joined[0].user_id : room.owner_id;
-  const logs = [`${room.title} started.`];
+  const logs = [`${room.title} başladı.`];
 
   if (room.game_type === "blackjack") {
     const deck = createBjDeck();
@@ -224,7 +226,7 @@ function initializeGameState(room) {
       deck,
       dealer_cards: dealerCards,
       dealer_total: bjHandTotal(dealerCards),
-      summary: "Blackjack round active.",
+      summary: "Blackjack turu aktif.",
       winner_name: null,
       logs,
     };
@@ -241,7 +243,7 @@ function initializeGameState(room) {
     room.status = "active";
     room.current_turn_user_id = firstTurnId;
     room.state = {
-      summary: "Roll or keep dice (up to 3 rolls).",
+      summary: "Zar atın veya tutmak istediğiniz zarları koruyun.",
       winner_name: null,
       logs,
     };
@@ -268,7 +270,7 @@ function initializeGameState(room) {
       pulse_cells: [],
       last_opened: [],
       exploded_index: null,
-      summary: "Block Champ Modu (10x10): Güvenli blokları aç, kombo zinciri kur.",
+      summary: "10×10 Solo Mayın Tarlası aktif.",
       winner_name: null,
       logs,
     };
@@ -283,7 +285,7 @@ function initializeGameState(room) {
     room.state = {
       cards,
       temp_open: [],
-      summary: "Match all 8 card pairs.",
+      summary: "8 çift kartı eşleştirin.",
       winner_name: null,
       logs,
     };
@@ -300,7 +302,7 @@ function initializeGameState(room) {
     room.state = {
       secret: createSecretGuessCode(),
       max_attempts: 8,
-      summary: "Guess the 4-digit code (digits 1-6).",
+      summary: "1-6 arası 4 haneli kodu tahmin edin.",
       winner_name: null,
       logs,
     };
@@ -317,7 +319,7 @@ function initializeGameState(room) {
     room.state = {
       round: 1,
       max_rounds: 3,
-      summary: "Select Rock, Paper, Scissors, Lizard, or Spock.",
+      summary: "Seçiminizi yapın.",
       winner_name: null,
       logs,
     };
@@ -428,9 +430,10 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
     const me = await getUserByEmail(email);
     if (!me) return sendJson(res, 404, { ok: false, message: trMsg(req, "userNotFound", {}, parsedUrl, body) });
 
-    const requestedMode = String(body.mode || "multi").trim().toLowerCase();
-    const mode = requestedMode === "solo" && SOLO_CAPABLE_GAMES.has(gameType) ? "solo" : "multi";
-    const maxPlayers = mode === "solo" ? 1 : 6;
+    const requestedMode = String(body.mode || (SOLO_ONLY_GAMES.has(gameType) ? "solo" : "multi")).trim().toLowerCase();
+    const isSolo = SOLO_ONLY_GAMES.has(gameType) || (requestedMode === "solo" && SOLO_CAPABLE_GAMES.has(gameType));
+    const mode = isSolo ? "solo" : "multi";
+    const maxPlayers = isSolo ? 1 : Math.min(8, Math.max(2, Number(body.maxPlayers || 6)));
     const title = String(body.title || "").trim() || gameType.toUpperCase();
 
     const players = [
@@ -442,7 +445,7 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
       },
     ];
 
-    if (mode === "multi") {
+    if (!isSolo) {
       const idents = parseIdentifierList(body.inviteIdentifiers);
       for (const ident of idents) {
         if (players.length >= maxPlayers) break;
@@ -465,14 +468,14 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
       owner_id: Number(me.id),
       owner_display: getPublicName(me),
       max_players: maxPlayers,
-      status: "lobby",
+      status: isSolo ? "active" : "lobby",
       current_turn_user_id: null,
       created_at: new Date().toISOString(),
       players,
-      state: { summary: "Waiting to start.", winner_name: null, logs: [] },
+      state: { summary: "Başlatılmaya hazır.", winner_name: null, logs: [] },
     };
 
-    if (mode === "solo") {
+    if (isSolo) {
       initializeGameState(room);
     }
 
@@ -501,6 +504,7 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
       return sendJson(res, 200, { ok: true, message: trMsg(req, "tableInviteDeclined", {}, parsedUrl, body) });
     }
     p.status = "joined";
+    if (room.status === "lobby") initializeGameState(room);
     return sendJson(res, 200, { ok: true, message: trMsg(req, "tableJoinedSeat", { seat: 1 }, parsedUrl, body) });
   }
 
@@ -536,7 +540,7 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
         .filter((p) => p.status === "joined")
         .sort((a, b) => (b.score || 0) - (a.score || 0))[0];
       room.state.winner_name = best ? best.display_name : null;
-      room.state.summary = "Game finished.";
+      room.state.summary = "Oyun tamamlandı.";
       return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
     }
 
@@ -552,14 +556,14 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
         const card = room.state.deck.pop();
         actor.hand_cards.push(card);
         actor.total = bjHandTotal(actor.hand_cards);
-        room.state.logs.push(`${actor.display_name} hit (${card} -> ${actor.total}).`);
+        room.state.logs.push(`${actor.display_name} kart çekti (${card} -> ${actor.total}).`);
         if (actor.total > 21) {
           actor.busted = true;
           actor.stood = true;
         }
       } else if (act === "stand") {
         actor.stood = true;
-        room.state.logs.push(`${actor.display_name} stood at ${actor.total}.`);
+        room.state.logs.push(`${actor.display_name} ${actor.total} ile kaldı.`);
       } else {
         return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
       }
@@ -586,8 +590,8 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
         }
         room.status = "finished";
         room.current_turn_user_id = null;
-        room.state.winner_name = winner ? winner.display_name : "Dealer";
-        room.state.summary = `Dealer: ${dTot}.`;
+        room.state.winner_name = winner ? winner.display_name : "Krupiyer";
+        room.state.summary = `Krupiyer: ${dTot}.`;
       }
       return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
     }
@@ -602,12 +606,12 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
         }
         actor.dice = rollFiveDice(actor.dice, body.keepIndices || []);
         actor.rolls_left -= 1;
-        room.state.logs.push(`${actor.display_name} rolled [${actor.dice.join(", ")}].`);
+        room.state.logs.push(`${actor.display_name} zar attı: [${actor.dice.join(", ")}].`);
       } else if (act === "score_dice") {
         const pts = scoreDiceRoll(actor.dice);
         actor.score = (actor.score || 0) + pts;
         actor.scored = true;
-        room.state.logs.push(`${actor.display_name} scored +${pts} (total ${actor.score}).`);
+        room.state.logs.push(`${actor.display_name} +${pts} puan aldı (toplam ${actor.score}).`);
         const unscored = room.players.filter((p) => p.status === "joined" && !p.scored);
         if (unscored.length > 0) {
           room.current_turn_user_id = unscored[0].user_id;
@@ -616,7 +620,7 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
           room.status = "finished";
           room.current_turn_user_id = null;
           room.state.winner_name = best ? best.display_name : null;
-          room.state.summary = "Dice round finished.";
+          room.state.summary = "Zar turu tamamlandı.";
         }
       } else {
         return sendJson(res, 400, { ok: false, message: trMsg(req, "invalidAction", {}, parsedUrl, body) });
@@ -746,7 +750,7 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
           st.combo = 0;
           st.multiplier = 1;
           st.summary = "Boom! Mayına denk geldin.";
-          st.logs.push(`${actor.display_name} hit a mine.`);
+          st.logs.push(`${actor.display_name} mayına bastı.`);
           return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
         }
         const opened = revealMineRecursive(board, cellIdx, size);
@@ -786,9 +790,9 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
         cards[i1].matched = true;
         cards[i2].matched = true;
         actor.score = (actor.score || 0) + 50;
-        room.state.logs.push(`${actor.display_name} matched ${cards[i1].symbol}.`);
+        room.state.logs.push(`${actor.display_name} ${cards[i1].symbol} çiftini buldu.`);
       } else {
-        room.state.logs.push(`${actor.display_name} missed (${cards[i1].symbol} vs ${cards[i2].symbol}).`);
+        room.state.logs.push(`${actor.display_name} eşleştiremedi (${cards[i1].symbol} / ${cards[i2].symbol}).`);
         advanceTurnInRoom(room, Number(me.id));
       }
       if (cards.every((c) => c.matched)) {
@@ -796,7 +800,7 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
         room.status = "finished";
         room.current_turn_user_id = null;
         room.state.winner_name = best ? best.display_name : null;
-        room.state.summary = "All pairs matched!";
+        room.state.summary = "Tüm çiftler eşleşti!";
       }
       return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
     }
@@ -815,18 +819,18 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
       actor.guesses = actor.guesses || [];
       const { bulls, cows } = evaluateBullsAndCows(room.state.secret, guess);
       actor.guesses.push({ attempt: actor.guesses.length + 1, guess, bulls, cows });
-      room.state.logs.push(`${actor.display_name} guessed ${guess} (${bulls}B / ${cows}C).`);
+      room.state.logs.push(`${actor.display_name} ${guess} tahmin etti (${bulls}B / ${cows}C).`);
 
       if (bulls === 4) {
         actor.score = Math.max(20, (room.state.max_attempts - actor.guesses.length + 1) * 50);
         room.status = "finished";
         room.current_turn_user_id = null;
         room.state.winner_name = actor.display_name;
-        room.state.summary = `Code cracked (${room.state.secret})!`;
+        room.state.summary = `Kod çözüldü (${room.state.secret})!`;
       } else if (actor.guesses.length >= room.state.max_attempts) {
         room.status = "finished";
         room.current_turn_user_id = null;
-        room.state.summary = `Out of attempts. Code: ${room.state.secret}`;
+        room.state.summary = `Deneme hakkı bitti. Kod: ${room.state.secret}`;
       } else {
         advanceTurnInRoom(room, Number(me.id));
       }
@@ -853,7 +857,7 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
           }
         }
         room.state.logs.push(
-          `Round ${room.state.round}: ${joined.map((p) => `${p.display_name}=${p.choice}`).join(", ")}`
+          `Tur ${room.state.round}: ${joined.map((p) => `${p.display_name}=${p.choice}`).join(", ")}`
         );
         for (const p of joined) p.choice = null;
 
@@ -861,10 +865,10 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
           const best = [...joined].sort((a, b) => b.score - a.score)[0];
           room.status = "finished";
           room.state.winner_name = best ? best.display_name : null;
-          room.state.summary = "RPS match complete.";
+          room.state.summary = "Karşılaşma bitti.";
         } else {
           room.state.round += 1;
-          room.state.summary = `Round ${room.state.round} / ${room.state.max_rounds}`;
+          room.state.summary = `Tur ${room.state.round} / ${room.state.max_rounds}`;
         }
       }
       return sendJson(res, 200, { ok: true, room: serializeGameRoom(room) });
@@ -879,5 +883,6 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
 module.exports = {
   EXTRA_GAME_TYPES,
   SOLO_CAPABLE_GAMES,
+  SOLO_ONLY_GAMES,
   handleGamesApi,
 };

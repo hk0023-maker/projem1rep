@@ -81,7 +81,6 @@
       width: 100%; height: 84px; display: flex; align-items: center; justify-content: center; position: relative;
       border-bottom: 1px solid var(--border);
     }
-    .game-frame svg { width: 44px; height: 44px; }
     .game-badge {
       position: absolute; top: 8px; right: 8px; font-size: 10px; font-weight: 700;
       padding: 2px 7px; border-radius: 999px; background: rgba(15, 23, 42, 0.85);
@@ -145,101 +144,122 @@
     <section id="panel-poker">
       <div class="games-launcher">
         <div class="games-launcher-head">
-          <h2>Oyun Girişleri</h2>
-          <span class="muted">Bir oyun seçin; oyuna uygun kurulum paneli açılır.</span>
+          <h2>Oyunlar</h2>
+          <span class="muted">Solo oyunlar anında açılır; çoklu destekli oyunlarda mod, oyuncu sayısı ve davet seçebilirsiniz.</span>
         </div>
 
         <div class="game-tiles" id="gameTilesGrid">
-          <button type="button" class="game-tile" data-game="texas" onclick="openGameSetup('texas')">
-            <div class="game-frame" style="background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%);">
-              <span class="game-badge">MASA</span>
-              <svg viewBox="0 0 48 48" fill="none"><rect x="9" y="7" width="20" height="28" rx="3" fill="#f8fafc"/><rect x="19" y="13" width="20" height="28" rx="3" fill="#cbd5e1"/></svg>
-            </div>
-            <div class="game-tile-body"><span class="game-tile-title">Texas Hold'em</span><span class="game-tile-sub">Masa ayarlarını aç</span></div>
-          </button>
-
-          <button type="button" class="game-tile" data-game="zpoker" onclick="openGameSetup('zpoker')">
-            <div class="game-frame" style="background: linear-gradient(135deg, #164e63 0%, #0f172a 100%);">
-              <span class="game-badge">MASA</span>
-              <svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="15" stroke="#22d3ee" stroke-width="2.5" stroke-dasharray="6 4"/><text x="24" y="29" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="800">Z</text></svg>
-            </div>
-            <div class="game-tile-body"><span class="game-tile-title">zPoker</span><span class="game-tile-sub">Tek oyun · Masa ayarları</span></div>
-          </button>
-
-          <button type="button" class="game-tile" data-game="blackjack" onclick="openGameSetup('blackjack')">
-            <div class="game-frame" style="background: linear-gradient(135deg, #7f1d1d 0%, #0f172a 100%);">
-              <span class="game-badge">21</span>
-              <svg viewBox="0 0 48 48" fill="none"><rect x="12" y="8" width="24" height="32" rx="4" fill="#fef2f2"/><text x="24" y="30" text-anchor="middle" fill="#991b1b" font-size="15" font-weight="800">21</text></svg>
-            </div>
-            <div class="game-tile-body"><span class="game-tile-title">Blackjack 21</span><span class="game-tile-sub">Solo / Çok Oyunculu</span></div>
-          </button>
-
-          <button type="button" class="game-tile" data-game="minesweeper" onclick="launchSoloMinesweeper()">
+          <button type="button" class="game-tile" data-game="minesweeper" onclick="launchGameDirect('minesweeper')">
             <div class="game-frame" style="background: linear-gradient(135deg, #312e81 0%, #0f172a 100%);">
-              <span class="game-badge">10×10</span>
+              <span class="game-badge">SOLO</span>
               <svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="25" r="10" fill="#e2e8f0"/></svg>
             </div>
-            <div class="game-tile-body"><span class="game-tile-title">Mayın Tarlası</span><span class="game-tile-sub">Direkt 10×10 solo başlat</span></div>
+            <div class="game-tile-body"><span class="game-tile-title">Mayın Tarlası</span><span class="game-tile-sub">Tek tıkla hemen başlar</span></div>
           </button>
 
-          <button type="button" class="game-tile" data-game="memory" onclick="openGameSetup('memory')">
+          <button type="button" class="game-tile" data-game="blackjack" onclick="openGameFlow('blackjack')">
+            <div class="game-frame" style="background: linear-gradient(135deg, #7f1d1d 0%, #0f172a 100%);">
+              <span class="game-badge">SOLO / MP</span>
+              <svg viewBox="0 0 48 48" fill="none"><rect x="12" y="8" width="24" height="32" rx="4" fill="#fef2f2"/><text x="24" y="30" text-anchor="middle" fill="#991b1b" font-size="15" font-weight="800">21</text></svg>
+            </div>
+            <div class="game-tile-body"><span class="game-tile-title">Blackjack 21</span><span class="game-tile-sub">Solo başlat veya oyuncu davet et</span></div>
+          </button>
+
+          <button type="button" class="game-tile" data-game="dice" onclick="openGameFlow('dice')">
+            <div class="game-frame" style="background: linear-gradient(135deg, #78350f 0%, #0f172a 100%);">
+              <span class="game-badge">SOLO / MP</span>
+              <svg viewBox="0 0 48 48" fill="none"><rect x="11" y="11" width="26" height="26" rx="6" fill="#fef3c7"/><circle cx="19" cy="19" r="2.5" fill="#78350f"/><circle cx="29" cy="29" r="2.5" fill="#78350f"/></svg>
+            </div>
+            <div class="game-tile-body"><span class="game-tile-title">Zar Düellosu</span><span class="game-tile-sub">Solo veya çoklu oturum</span></div>
+          </button>
+
+          <button type="button" class="game-tile" data-game="memory" onclick="openGameFlow('memory')">
             <div class="game-frame" style="background: linear-gradient(135deg, #4c1d95 0%, #0f172a 100%);">
-              <span class="game-badge">4×4</span>
+              <span class="game-badge">SOLO / MP</span>
               <svg viewBox="0 0 48 48" fill="none"><rect x="10" y="12" width="12" height="24" rx="3" fill="#ddd6fe"/><rect x="26" y="12" width="12" height="24" rx="3" fill="#a78bfa"/></svg>
             </div>
-            <div class="game-tile-body"><span class="game-tile-title">Hafıza Kartları</span><span class="game-tile-sub">Solo / Çok Oyunculu</span></div>
+            <div class="game-tile-body"><span class="game-tile-title">Hafıza Kartları</span><span class="game-tile-sub">Solo veya çoklu oturum</span></div>
           </button>
 
-          <button type="button" class="game-tile" data-game="guess" onclick="openGameSetup('guess')">
+          <button type="button" class="game-tile" data-game="guess" onclick="openGameFlow('guess')">
             <div class="game-frame" style="background: linear-gradient(135deg, #0f766e 0%, #0f172a 100%);">
-              <span class="game-badge">KOD</span>
+              <span class="game-badge">SOLO / MP</span>
               <svg viewBox="0 0 48 48" fill="none"><rect x="8" y="14" width="32" height="20" rx="5" fill="#ccfbf1"/><text x="24" y="29" text-anchor="middle" fill="#115e59" font-size="13" font-weight="800">1-6</text></svg>
             </div>
-            <div class="game-tile-body"><span class="game-tile-title">Sayı Tahmini</span><span class="game-tile-sub">Solo / Çok Oyunculu</span></div>
+            <div class="game-tile-body"><span class="game-tile-title">Sayı Tahmini</span><span class="game-tile-sub">Solo veya çoklu oturum</span></div>
           </button>
 
-          <button type="button" class="game-tile" data-game="rps" onclick="openGameSetup('rps')">
+          <button type="button" class="game-tile" data-game="rps" onclick="openGameFlow('rps')">
             <div class="game-frame" style="background: linear-gradient(135deg, #831843 0%, #0f172a 100%);">
-              <span class="game-badge">ODA</span>
+              <span class="game-badge">MP</span>
               <svg viewBox="0 0 48 48" fill="none"><polygon points="24,9 38,19 33,37 15,37 10,19" fill="#fce7f3"/><circle cx="24" cy="24" r="5" fill="#9d174d"/></svg>
             </div>
-            <div class="game-tile-body"><span class="game-tile-title">Taş-Kağıt-Makas Plus</span><span class="game-tile-sub">Oda ayarlarını aç</span></div>
+            <div class="game-tile-body"><span class="game-tile-title">Taş-Kağıt-Makas Plus</span><span class="game-tile-sub">Oyuncu sayısı &amp; davet</span></div>
+          </button>
+
+          <button type="button" class="game-tile" data-game="texas" onclick="openGameFlow('texas')">
+            <div class="game-frame" style="background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%);">
+              <span class="game-badge">MP</span>
+              <svg viewBox="0 0 48 48" fill="none"><rect x="9" y="7" width="20" height="28" rx="3" fill="#f8fafc"/><rect x="19" y="13" width="20" height="28" rx="3" fill="#cbd5e1"/></svg>
+            </div>
+            <div class="game-tile-body"><span class="game-tile-title">Texas Hold'em</span><span class="game-tile-sub">Oyuncu sayısı, çip &amp; davet</span></div>
+          </button>
+
+          <button type="button" class="game-tile" data-game="zpoker" onclick="openGameFlow('zpoker')">
+            <div class="game-frame" style="background: linear-gradient(135deg, #164e63 0%, #0f172a 100%);">
+              <span class="game-badge">MP</span>
+              <svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="15" stroke="#22d3ee" stroke-width="2.5" stroke-dasharray="6 4"/><text x="24" y="29" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="800">Z</text></svg>
+            </div>
+            <div class="game-tile-body"><span class="game-tile-title">zPoker</span><span class="game-tile-sub">Oyuncu sayısı, çip &amp; davet</span></div>
           </button>
         </div>
 
         <div id="setupDrawer" class="setup-drawer hidden">
           <div class="setup-drawer-head">
-            <h3 id="setupDrawerTitle">Kurulum</h3>
+            <h3 id="setupDrawerTitle">Oyun Başlatma</h3>
             <button type="button" class="btn" onclick="closeGameSetup()">Kapat</button>
           </div>
           <div class="grid-2">
             <div class="card">
-              <form id="dynamicSetupForm" onsubmit="submitGameSetup(event)">
-                <div class="field">
-                  <label for="tableName">Masa / Oda Adı</label>
-                  <input id="tableName" type="text" maxlength="60" placeholder="Örn: Akşam Masası" />
+              <form id="dynamicSetupForm" onsubmit="submitGameFlow(event)">
+                <div class="field" id="modeFieldWrap">
+                  <label for="flowMode">Başlatma Modu</label>
+                  <select id="flowMode" onchange="syncFlowFields()">
+                    <option value="solo">Solo Hemen Başlat</option>
+                    <option value="multi">Çok Oyunculu (Oyuncu Sayısı &amp; Davet)</option>
+                  </select>
                 </div>
 
-                <div id="pokerFields">
+                <div class="field" id="playerCountWrap">
+                  <label for="playerCount">Oyuncu Sayısı</label>
+                  <select id="playerCount">
+                    <option value="2">2 Oyuncu</option>
+                    <option value="3">3 Oyuncu</option>
+                    <option value="4" selected>4 Oyuncu</option>
+                    <option value="6">6 Oyuncu</option>
+                    <option value="8">8 Oyuncu</option>
+                    <option value="9">9 Oyuncu</option>
+                  </select>
+                </div>
+
+                <div class="field" id="inviteFieldWrap">
+                  <label for="inviteTargets">Davet Edilecekler (Nickname veya E-posta, virgülle)</label>
+                  <input id="inviteTargets" type="text" placeholder="nickname1, ornek@mail.com" />
+                </div>
+
+                <div id="pokerFields" class="hidden">
                   <div class="row-2">
                     <div class="field">
-                      <label for="gameVariant">Oyun Türü</label>
-                      <select id="gameVariant" onchange="toggleVariantOptions()">
+                      <label for="gameVariant">Poker Varyantı</label>
+                      <select id="gameVariant">
                         <option value="texas">Texas Hold'em</option>
                         <option value="zpoker">zPoker</option>
                       </select>
                     </div>
                     <div class="field">
-                      <label for="maxSeats">Koltuk Sayısı</label>
-                      <select id="maxSeats">
-                        <option value="2">2</option><option value="4">4</option>
-                        <option value="6" selected>6</option><option value="8">8</option><option value="9">9</option>
-                      </select>
+                      <label for="startingChips">Başlangıç Çipi</label>
+                      <input id="startingChips" type="number" min="100" step="50" value="1000" />
                     </div>
-                  </div>
-                  <div class="field">
-                    <label for="startingChips">Başlangıç Çipi</label>
-                    <input id="startingChips" type="number" min="100" step="50" value="1000" />
                   </div>
                   <div class="field">
                     <label>Deste Ayarı (Çıkarılacak Kartlar)</label>
@@ -252,31 +272,19 @@
                   </div>
                 </div>
 
-                <div id="extraGameFields" class="hidden">
-                  <div class="field" id="modeFieldWrap">
-                    <label for="extraMode">Mod</label>
-                    <select id="extraMode" onchange="toggleInviteField()">
-                      <option value="multi">Çok Oyunculu</option>
-                      <option value="solo">Solo</option>
-                    </select>
-                  </div>
+                <div class="btn-row">
+                  <button type="submit" id="btnSubmitFlow" class="btn btn-success" style="flex:1;padding:11px;">Oyunu Başlat</button>
+                  <button type="button" id="btnQuickSolo" class="btn btn-primary hidden" style="padding:11px;" onclick="startSelectedSolo()">Solo Başlat</button>
                 </div>
-
-                <div class="field" id="inviteFieldWrap">
-                  <label for="inviteTargets">Davet Edilecekler (Nickname veya E-posta)</label>
-                  <input id="inviteTargets" type="text" placeholder="nickname veya ornek@mail.com" />
-                </div>
-
-                <button type="submit" id="btnSubmitSetup" class="btn btn-success" style="width:100%;padding:11px;">Aç</button>
                 <div id="pokerMsg" class="toast"></div>
               </form>
             </div>
 
             <div class="card">
-              <h2 id="invitesTitle">Davetler</h2>
+              <h2 id="invitesTitle">Gelen Davetler</h2>
               <div id="invitesList" class="muted">Bekleyen davet yok.</div>
-              <h2 id="activeTablesTitle" style="margin-top:22px;">Aktif Masalar / Odalar</h2>
-              <div id="activeTablesList" class="muted">Aktif kayıt bulunmuyor.</div>
+              <h2 id="activeTablesTitle" style="margin-top:22px;">Devam Eden Oyunlarım</h2>
+              <div id="activeTablesList" class="muted">Aktif oyun bulunmuyor.</div>
             </div>
           </div>
         </div>
@@ -331,12 +339,15 @@
   </main>
 
   <script>
-    const SOLO_CAPABLE = new Set(["blackjack", "dice", "minesweeper", "memory", "guess"]);
-    const EXTRA_GAMES = new Set(["blackjack", "dice", "minesweeper", "memory", "guess", "rps"]);
-    const GAME_TITLES = {
-      texas: "Texas Hold'em", zpoker: "zPoker", blackjack: "Blackjack 21",
-      dice: "Zar Düellosu", minesweeper: "Mayın Tarlası", memory: "Hafıza Kartları",
-      guess: "Sayı Tahmini", rps: "Taş-Kağıt-Makas Plus",
+    const GAME_META = {
+      minesweeper: { title: "Mayın Tarlası", kind: "extra", soloOnly: true, allowSolo: true, maxPlayers: 1 },
+      blackjack:   { title: "Blackjack 21", kind: "extra", soloOnly: false, allowSolo: true, maxPlayers: 6 },
+      dice:        { title: "Zar Düellosu", kind: "extra", soloOnly: false, allowSolo: true, maxPlayers: 6 },
+      memory:      { title: "Hafıza Kartları", kind: "extra", soloOnly: false, allowSolo: true, maxPlayers: 6 },
+      guess:       { title: "Sayı Tahmini", kind: "extra", soloOnly: false, allowSolo: true, maxPlayers: 6 },
+      rps:         { title: "Taş-Kağıt-Makas Plus", kind: "extra", soloOnly: false, allowSolo: false, maxPlayers: 6 },
+      texas:       { title: "Texas Hold'em", kind: "poker", soloOnly: false, allowSolo: false, maxPlayers: 9 },
+      zpoker:      { title: "zPoker", kind: "poker", soloOnly: false, allowSolo: false, maxPlayers: 6 },
     };
 
     function getSessionUser() {
@@ -367,49 +378,80 @@
       refreshAllLobbyData();
     }
 
-    function toggleInviteField() {
-      const isPoker = selectedGame === "texas" || selectedGame === "zpoker";
-      const mode = document.getElementById("extraMode").value;
-      const showInvites = isPoker || mode === "multi";
-      document.getElementById("inviteFieldWrap").classList.toggle("hidden", !showInvites);
-    }
-
-    function toggleVariantOptions() {
-      if (document.getElementById("gameVariant").value === "zpoker") {
-        document.getElementById("maxSeats").value = "6";
+    async function launchGameDirect(gameKey) {
+      const email = encodeURIComponent(currentUser?.email || "");
+      if (gameKey === "minesweeper") {
+        window.location.href = `/games.html?quick=minesweeper&mode=solo${email ? `&email=${email}` : ""}`;
       }
     }
 
-    function openGameSetup(gameKey) {
+    function syncPlayerCountOptions(maxPlayers) {
+      const sel = document.getElementById("playerCount");
+      const options = [2, 3, 4, 6, 8, 9].filter((n) => n <= maxPlayers);
+      sel.innerHTML = options.map((n) => `<option value="${n}">${n} Oyuncu</option>`).join("");
+      sel.value = String(options.includes(4) ? 4 : options[options.length - 1] || 2);
+    }
+
+    function syncFlowFields() {
+      const meta = GAME_META[selectedGame];
+      if (!meta) return;
+      const isPoker = meta.kind === "poker";
+      const modeSel = document.getElementById("flowMode");
+      const modeWrap = document.getElementById("modeFieldWrap");
+      const quickSoloBtn = document.getElementById("btnQuickSolo");
+
+      if (isPoker || !meta.allowSolo) {
+        modeWrap.classList.add("hidden");
+        modeSel.value = "multi";
+        quickSoloBtn.classList.add("hidden");
+      } else {
+        modeWrap.classList.remove("hidden");
+        quickSoloBtn.classList.remove("hidden");
+      }
+
+      const isSolo = !isPoker && meta.allowSolo && modeSel.value === "solo";
+      document.getElementById("playerCountWrap").classList.toggle("hidden", isSolo);
+      document.getElementById("inviteFieldWrap").classList.toggle("hidden", isSolo);
+      document.getElementById("pokerFields").classList.toggle("hidden", !isPoker);
+      document.getElementById("btnSubmitFlow").textContent = isSolo ? "Solo Hemen Başlat" : "Oyunu Başlat";
+    }
+
+    function openGameFlow(gameKey) {
+      const meta = GAME_META[gameKey];
+      if (!meta) return;
+      if (meta.soloOnly) return launchGameDirect(gameKey);
+
       selectedGame = gameKey;
       document.querySelectorAll(".game-tile").forEach((t) => t.classList.toggle("selected", t.dataset.game === gameKey));
       document.getElementById("setupDrawer").classList.remove("hidden");
-      document.getElementById("setupDrawerTitle").textContent = `${GAME_TITLES[gameKey] || gameKey} — Kurulum`;
+      document.getElementById("setupDrawerTitle").textContent = `${meta.title} — Başlat`;
       setToast("pokerMsg", "", false);
 
-      const isPoker = gameKey === "texas" || gameKey === "zpoker";
-      document.getElementById("pokerFields").classList.toggle("hidden", !isPoker);
-      document.getElementById("extraGameFields").classList.toggle("hidden", isPoker);
-
-      if (isPoker) {
+      syncPlayerCountOptions(meta.maxPlayers);
+      if (meta.kind === "poker") {
         document.getElementById("gameVariant").value = gameKey;
-        toggleVariantOptions();
-        document.getElementById("btnSubmitSetup").textContent = "Masa Aç";
+        document.getElementById("flowMode").value = "multi";
         loadPokerData();
       } else {
-        const modeSel = document.getElementById("extraMode");
-        const modeWrap = document.getElementById("modeFieldWrap");
-        if (SOLO_CAPABLE.has(gameKey)) {
-          modeWrap.classList.remove("hidden");
-          modeSel.value = "solo";
-        } else {
-          modeWrap.classList.add("hidden");
-          modeSel.value = "multi";
-        }
-        document.getElementById("btnSubmitSetup").textContent = "Oda Aç";
+        document.getElementById("flowMode").value = meta.allowSolo ? "solo" : "multi";
         loadGamesLists();
       }
-      toggleInviteField();
+      syncFlowFields();
+    }
+
+    async function startSelectedSolo() {
+      if (!selectedGame || !GAME_META[selectedGame]?.allowSolo) return;
+      const { res, data } = await apiRequest("/api/games/create", {
+        method: "POST",
+        body: JSON.stringify({
+          email: currentUser.email,
+          gameType: selectedGame,
+          mode: "solo",
+          title: GAME_META[selectedGame].title,
+        }),
+      });
+      if (!res.ok || data.ok === false) { setToast("pokerMsg", data.message || "Başlatılamadı.", false); return; }
+      if (data.room?.id) openGameRoom(data.room.id);
     }
 
     function closeGameSetup() {
@@ -465,34 +507,43 @@
       const { res, data } = await apiRequest(`/api/poker?email=${encodeURIComponent(currentUser.email)}`);
       const invEl = document.getElementById("invitesList");
       const tblEl = document.getElementById("activeTablesList");
-      if (!res.ok) { invEl.textContent = "Bekleyen davet yok."; tblEl.textContent = "Aktif kayıt bulunmuyor."; return; }
+      if (!res.ok) { invEl.textContent = "Bekleyen davet yok."; tblEl.textContent = "Aktif oyun bulunmuyor."; return; }
       const invites = data.invites || [];
       const tables = data.tables || [];
       invEl.innerHTML = invites.length ? invites.map((i) => `<div class="list-item"><div><strong>${escapeHtml(i.table_name || i.name)}</strong></div><button type="button" class="btn btn-success" onclick="joinPokerTable('${escapeAttr(i.table_id || i.id)}')">Katıl</button></div>`).join("") : `<div class="muted">Bekleyen davet yok.</div>`;
-      tblEl.innerHTML = tables.length ? tables.map((t) => `<div class="list-item"><div><strong>${escapeHtml(t.name || t.title)}</strong><div class="muted">${escapeHtml(t.variant)} · El #${escapeHtml(t.hand_number || 0)}</div></div><button type="button" class="btn btn-primary" onclick="joinPokerTable('${escapeAttr(t.id)}')">Aç</button></div>`).join("") : `<div class="muted">Aktif kayıt bulunmuyor.</div>`;
+      tblEl.innerHTML = tables.length ? tables.map((t) => `<div class="list-item"><div><strong>${escapeHtml(t.name || t.title)}</strong><div class="muted">${escapeHtml(t.variant)} · El #${escapeHtml(t.hand_number || 0)}</div></div><button type="button" class="btn btn-primary" onclick="joinPokerTable('${escapeAttr(t.id)}')">Aç</button></div>`).join("") : `<div class="muted">Aktif oyun bulunmuyor.</div>`;
     }
 
     async function loadGamesLists() {
       const { res, data } = await apiRequest(`/api/games/overview?email=${encodeURIComponent(currentUser.email)}`);
       const invEl = document.getElementById("invitesList");
       const tblEl = document.getElementById("activeTablesList");
-      if (!res.ok) { invEl.textContent = "Bekleyen davet yok."; tblEl.textContent = "Aktif kayıt bulunmuyor."; return; }
+      if (!res.ok) { invEl.textContent = "Bekleyen davet yok."; tblEl.textContent = "Aktif oyun bulunmuyor."; return; }
       const invites = (data.invites || []).filter((i) => i.game_type === selectedGame);
       const rooms = (data.rooms || []).filter((r) => r.game_type === selectedGame);
       invEl.innerHTML = invites.length ? invites.map((i) => `<div class="list-item"><div><strong>${escapeHtml(i.title)}</strong></div><button type="button" class="btn btn-success" onclick="openGameRoom(${Number(i.room_id)})">Katıl</button></div>`).join("") : `<div class="muted">Bekleyen davet yok.</div>`;
-      tblEl.innerHTML = rooms.length ? rooms.map((r) => `<div class="list-item"><div><strong>${escapeHtml(r.title)}</strong><div class="muted">${escapeHtml(r.mode)} · ${escapeHtml(r.status)}</div></div><button type="button" class="btn btn-primary" onclick="openGameRoom(${Number(r.id)})">Aç</button></div>`).join("") : `<div class="muted">Aktif kayıt bulunmuyor.</div>`;
+      tblEl.innerHTML = rooms.length ? rooms.map((r) => `<div class="list-item"><div><strong>${escapeHtml(r.title)}</strong><div class="muted">${escapeHtml(r.mode)} · ${escapeHtml(r.status)}</div></div><button type="button" class="btn btn-primary" onclick="openGameRoom(${Number(r.id)})">Aç</button></div>`).join("") : `<div class="muted">Aktif oyun bulunmuyor.</div>`;
     }
 
-    async function submitGameSetup(e) {
+    async function submitGameFlow(e) {
       e.preventDefault();
-      const title = document.getElementById("tableName").value.trim() || GAME_TITLES[selectedGame] || "Oda";
+      const meta = GAME_META[selectedGame];
+      if (!meta) return;
+      const mode = document.getElementById("flowMode").value;
+      const maxPlayers = Number(document.getElementById("playerCount").value) || meta.maxPlayers;
       const invites = document.getElementById("inviteTargets").value.split(",").map((s) => s.trim()).filter(Boolean);
 
-      if (EXTRA_GAMES.has(selectedGame)) {
-        const mode = SOLO_CAPABLE.has(selectedGame) ? document.getElementById("extraMode").value : "multi";
+      if (meta.kind === "extra") {
         const { res, data } = await apiRequest("/api/games/create", {
           method: "POST",
-          body: JSON.stringify({ email: currentUser.email, gameType: selectedGame, mode, title, inviteIdentifiers: invites.join(",") }),
+          body: JSON.stringify({
+            email: currentUser.email,
+            gameType: selectedGame,
+            mode: meta.allowSolo ? mode : "multi",
+            maxPlayers,
+            title: meta.title,
+            inviteIdentifiers: invites.join(","),
+          }),
         });
         if (!res.ok || data.ok === false) { setToast("pokerMsg", data.message || "İşlem başarısız.", false); return; }
         if (data.room?.id) openGameRoom(data.room.id);
@@ -500,12 +551,20 @@
       }
 
       const variant = document.getElementById("gameVariant").value;
-      const max_seats = Number(document.getElementById("maxSeats").value) || 6;
       const starting_chips = Number(document.getElementById("startingChips").value) || 1000;
       const excluded_ranks = Array.from(document.querySelectorAll('input[name="excludeRank"]:checked')).map((el) => Number(el.value));
       const { res, data } = await apiRequest("/api/poker/tables", {
         method: "POST",
-        body: JSON.stringify({ email: currentUser.email, name: title, variant, max_seats, starting_chips, excluded_ranks, invites, lang: currentLang }),
+        body: JSON.stringify({
+          email: currentUser.email,
+          name: meta.title,
+          variant,
+          max_seats: maxPlayers,
+          starting_chips,
+          excluded_ranks,
+          invites,
+          lang: currentLang,
+        }),
       });
       if (!res.ok || data.ok === false) { setToast("pokerMsg", data.message || "İşlem başarısız.", false); return; }
       const createdId = data.id || data.table?.id;
@@ -551,17 +610,10 @@
     async function refreshAllLobbyData() {
       renderUserHeader(currentUser);
       await Promise.all([loadProfile(), loadFriends(), loadGroups()]);
-      if (selectedGame === "texas" || selectedGame === "zpoker") await loadPokerData();
+      if (selectedGame && GAME_META[selectedGame]?.kind === "poker") await loadPokerData();
       else if (selectedGame) await loadGamesLists();
     }
-    if (currentUser) { applyLobbyLang(); refreshAllLobbyData(); 
-
-    function launchSoloMinesweeper() {
-      const email = encodeURIComponent(currentUser?.email || "");
-      window.location.href = `/games.html?quick=minesweeper&mode=solo${email ? `&email=${email}` : ""}`;
-    }
-
-  }
+    if (currentUser) { applyLobbyLang(); refreshAllLobbyData(); }
   </script>
 </body>
 </html>

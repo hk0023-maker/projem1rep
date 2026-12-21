@@ -23,48 +23,57 @@
       width: 100%; max-width: 500px; border-radius: 14px; border: 1px solid #334155;
       background: #0b1120; cursor: pointer; display: block; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
     }
+    .game-picker { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>Oyunlar</h1>
 
-    <div class="card" id="createRoomCard">
-      <h3>Yeni Oyun Odası Oluştur</h3>
-      <div class="row">
+    <div class="card" id="flowLauncherCard">
+      <div class="row" style="margin-bottom:10px;">
         <input id="emailInput" type="email" placeholder="E-posta" />
-        <select id="gameTypeSelect">
-          <option value="blackjack">Blackjack 21</option>
-          <option value="dice">Zar Düellosu</option>
-          <option value="minesweeper">Mayın Tarlası</option>
-          <option value="memory">Hafıza Kartları</option>
-          <option value="guess">Sayı Tahmini</option>
-          <option value="rps">Taş-Kağıt-Makas Plus</option>
-        </select>
-        <select id="modeSelect">
-          <option value="solo">Solo</option>
+        <button id="refreshBtn" type="button" class="secondary">Yenile</button>
+        <button id="lobbyLinkBtn" type="button" class="secondary">Lobby</button>
+      </div>
+      <div class="game-picker">
+        <button type="button" onclick="startSoloGame('minesweeper')">Mayın Tarlası (Solo)</button>
+        <button type="button" class="secondary" onclick="openGameSetup('blackjack')">Blackjack 21</button>
+        <button type="button" class="secondary" onclick="openGameSetup('dice')">Zar Düellosu</button>
+        <button type="button" class="secondary" onclick="openGameSetup('memory')">Hafıza Kartları</button>
+        <button type="button" class="secondary" onclick="openGameSetup('guess')">Sayı Tahmini</button>
+        <button type="button" class="secondary" onclick="openGameSetup('rps')">Taş-Kağıt-Makas Plus</button>
+      </div>
+      <div id="multiSetupBox" class="row" style="display:none; margin-top:8px;">
+        <strong id="setupGameLabel">Oyun</strong>
+        <select id="setupModeSelect" onchange="toggleSetupInputs()">
+          <option value="solo">Solo Hemen Başlat</option>
           <option value="multi">Çok Oyunculu</option>
         </select>
-        <input id="titleInput" type="text" placeholder="Oda adı" />
-        <input id="invitesInput" type="text" placeholder="Davetliler (virgülle)" />
-        <button id="createRoomBtn" type="button">Oluştur</button>
-        <button id="refreshBtn" type="button" class="secondary">Yenile</button>
+        <select id="setupMaxPlayers">
+          <option value="2">2 Oyuncu</option>
+          <option value="3">3 Oyuncu</option>
+          <option value="4" selected>4 Oyuncu</option>
+          <option value="6">6 Oyuncu</option>
+        </select>
+        <input id="setupInvitesInput" type="text" placeholder="Davetliler (virgülle)" />
+        <button id="confirmSetupBtn" type="button">Başlat</button>
       </div>
     </div>
 
     <div class="card" id="overviewCard">
-      <h3>Davetler ve Aktif Odalar</h3>
+      <h3>Davetler ve Devam Eden Oyunlar</h3>
       <div id="invitesBox"></div>
       <div id="roomsBox"></div>
     </div>
 
     <div class="card" id="activeGameCard" style="display:none;">
-      <h3 id="gameTitleHeading">Oda</h3>
+      <h3 id="gameTitleHeading">Oyun</h3>
       <p id="gameSummaryText"></p>
       <div class="row" style="margin-bottom: 10px;">
-        <button id="startGameBtn" type="button">Başlat / Yeniden Başlat</button>
+        <button id="startGameBtn" type="button">Yeniden Başlat</button>
         <button id="finishGameBtn" type="button" class="secondary">Bitir</button>
-        <button id="backToRoomsBtn" type="button" class="secondary">Odalar</button>
+        <button id="backToRoomsBtn" type="button" class="secondary">Oyun Listesi</button>
       </div>
       <div id="gameBoardContainer"></div>
       <h4>Kayıtlar</h4>
@@ -73,6 +82,12 @@
   </div>
 
   <script>
+    const SOLO_CAPABLE = new Set(["blackjack", "dice", "minesweeper", "memory", "guess"]);
+    const GAME_LABELS = {
+      blackjack: "Blackjack 21", dice: "Zar Düellosu", minesweeper: "Mayın Tarlası",
+      memory: "Hafıza Kartları", guess: "Sayı Tahmini", rps: "Taş-Kağıt-Makas Plus",
+    };
+
     const params = new URLSearchParams(location.search);
     const emailEl = document.getElementById("emailInput");
     const savedUser = (() => {
@@ -87,6 +102,7 @@
 
     let currentRoomId = Number(params.get("roomId") || 0) || null;
     let currentRoom = null;
+    let pendingSetupGame = null;
     let selectedMemoryIndices = [];
     let mineAnimState = { hoverIdx: -1, particles: [], rafId: null, lastBoardRef: null };
 
@@ -106,9 +122,9 @@
       return data;
     }
 
-    function setDirectSoloLayout(isDirectMinesweeper) {
-      document.getElementById("createRoomCard").style.display = isDirectMinesweeper ? "none" : "block";
-      document.getElementById("overviewCard").style.display = isDirectMinesweeper ? "none" : "block";
+    function setDirectSoloLayout(isDirectSolo) {
+      document.getElementById("flowLauncherCard").style.display = isDirectSolo ? "none" : "block";
+      document.getElementById("overviewCard").style.display = isDirectSolo ? "none" : "block";
     }
 
     function showRoomError(title, msg) {
@@ -119,27 +135,41 @@
       document.getElementById("gameSummaryText").textContent = msg;
     }
 
-    async function ensureQuickMinesweeperRoom() {
-      const quick = String(params.get("quick") || params.get("game") || "").toLowerCase();
-      const modeParam = String(params.get("mode") || "").toLowerCase();
-      const isDirect = !currentRoomId && (quick === "minesweeper" || (quick === "mines" && modeParam === "solo"));
-      if (!isDirect) return false;
+    function toggleSetupInputs() {
+      const isSolo = SOLO_CAPABLE.has(pendingSetupGame) && document.getElementById("setupModeSelect").value === "solo";
+      document.getElementById("setupMaxPlayers").style.display = isSolo ? "none" : "inline-block";
+      document.getElementById("setupInvitesInput").style.display = isSolo ? "none" : "inline-block";
+    }
 
-      setDirectSoloLayout(true);
+    window.openGameSetup = (gameType) => {
+      pendingSetupGame = gameType;
+      document.getElementById("setupGameLabel").textContent = GAME_LABELS[gameType] || gameType;
+      const modeSel = document.getElementById("setupModeSelect");
+      if (SOLO_CAPABLE.has(gameType)) {
+        modeSel.style.display = "inline-block";
+        modeSel.value = "solo";
+      } else {
+        modeSel.style.display = "none";
+        modeSel.value = "multi";
+      }
+      toggleSetupInputs();
+      document.getElementById("multiSetupBox").style.display = "flex";
+    };
+
+    window.startSoloGame = async (gameType) => {
       const email = getEmail();
       if (!email) {
-        showRoomError("Mayın Tarlası 10x10", "Solo oyun için önce e-posta girin.");
+        showRoomError(GAME_LABELS[gameType] || gameType, "Solo oyun için önce e-posta girin.");
         emailEl.focus();
-        return true;
+        return;
       }
-
       const data = await api("/api/games/create", {
         method: "POST",
         body: JSON.stringify({
           email,
-          gameType: "minesweeper",
+          gameType,
           mode: "solo",
-          title: "Mayın Tarlası 10x10",
+          title: GAME_LABELS[gameType] || gameType,
         }),
       });
       if (data.ok && data.room) {
@@ -148,11 +178,25 @@
         const nextUrl = new URL(location.href);
         nextUrl.searchParams.set("roomId", String(currentRoom.id));
         nextUrl.searchParams.set("email", email);
+        nextUrl.searchParams.delete("quick");
+        nextUrl.searchParams.delete("game");
+        nextUrl.searchParams.delete("mode");
         history.replaceState(null, "", nextUrl.pathname + nextUrl.search);
+        setDirectSoloLayout(gameType === "minesweeper");
         renderRoom();
-        return true;
+        return;
       }
-      showRoomError("Mayın Tarlası 10x10", data.message || "Oyun servisi hatası.");
+      showRoomError(GAME_LABELS[gameType] || gameType, data.message || "Oyun başlatılamadı.");
+    };
+
+    async function ensureQuickSoloFlow() {
+      const quick = String(params.get("quick") || params.get("game") || "").toLowerCase();
+      const modeParam = String(params.get("mode") || "").toLowerCase();
+      const isDirect = !currentRoomId && (quick === "minesweeper" || (quick === "mines" && modeParam === "solo"));
+      if (!isDirect) return false;
+
+      setDirectSoloLayout(true);
+      await startSoloGame("minesweeper");
       return true;
     }
 
@@ -160,9 +204,7 @@
       const email = getEmail();
       if (!email) return;
 
-      if (await ensureQuickMinesweeperRoom()) {
-        return;
-      }
+      if (await ensureQuickSoloFlow()) return;
 
       const data = await api(`/api/games/overview?email=${encodeURIComponent(email)}`);
       if (!data.ok) {
@@ -170,8 +212,7 @@
         return;
       }
 
-      const invitesBox = document.getElementById("invitesBox");
-      invitesBox.innerHTML = (data.invites || [])
+      document.getElementById("invitesBox").innerHTML = (data.invites || [])
         .map(
           (inv) => `
           <div class="row" style="margin-bottom:6px;">
@@ -182,8 +223,7 @@
         )
         .join("");
 
-      const roomsBox = document.getElementById("roomsBox");
-      roomsBox.innerHTML = (data.rooms || [])
+      document.getElementById("roomsBox").innerHTML = (data.rooms || [])
         .map(
           (r) => `
           <div class="row" style="margin-bottom:6px;">
@@ -210,7 +250,7 @@
       currentRoomId = roomId;
       const data = await api(`/api/games/room?email=${encodeURIComponent(getEmail())}&roomId=${roomId}`);
       if (!data.ok) {
-        showRoomError("Oda", data.message || "Oda açılamadı.");
+        showRoomError("Oyun", data.message || "Oyun açılamadı.");
         return;
       }
       currentRoom = data.room;
@@ -367,7 +407,7 @@
         return;
       }
       card.style.display = "block";
-      document.getElementById("gameTitleHeading").textContent = `${currentRoom.title} (${currentRoom.game_type})`;
+      document.getElementById("gameTitleHeading").textContent = `${currentRoom.title} (${currentRoom.mode})`;
       document.getElementById("gameSummaryText").textContent = currentRoom.state?.summary || "";
       document.getElementById("gameLogsBox").textContent = (currentRoom.state?.logs || []).join("\n");
 
@@ -457,21 +497,30 @@
       }
     };
 
-    document.getElementById("createRoomBtn").addEventListener("click", async () => {
-      const payload = {
-        email: getEmail(),
-        gameType: document.getElementById("gameTypeSelect").value,
-        mode: document.getElementById("modeSelect").value,
-        title: document.getElementById("titleInput").value,
-        inviteIdentifiers: document.getElementById("invitesInput").value,
-      };
-      const data = await api("/api/games/create", { method: "POST", body: JSON.stringify(payload) });
+    document.getElementById("confirmSetupBtn").addEventListener("click", async () => {
+      if (!pendingSetupGame) return;
+      const mode = SOLO_CAPABLE.has(pendingSetupGame) ? document.getElementById("setupModeSelect").value : "multi";
+      const maxPlayers = Number(document.getElementById("setupMaxPlayers").value) || 6;
+      const inviteIdentifiers = document.getElementById("setupInvitesInput").value;
+      const data = await api("/api/games/create", {
+        method: "POST",
+        body: JSON.stringify({
+          email: getEmail(),
+          gameType: pendingSetupGame,
+          mode,
+          maxPlayers,
+          title: GAME_LABELS[pendingSetupGame] || pendingSetupGame,
+          inviteIdentifiers,
+        }),
+      });
       if (data.ok && data.room) {
         currentRoomId = data.room.id;
-        setDirectSoloLayout(data.room.game_type === "minesweeper" && data.room.mode === "solo");
-        await loadOverview();
+        currentRoom = data.room;
+        document.getElementById("multiSetupBox").style.display = "none";
+        setDirectSoloLayout(currentRoom.game_type === "minesweeper" && currentRoom.mode === "solo");
+        renderRoom();
       } else {
-        showRoomError("Oda Oluşturma", data.message || "Oyun servisi hatası.");
+        showRoomError("Oyun Başlatma", data.message || "Oyun başlatılamadı.");
       }
     });
 
@@ -484,6 +533,9 @@
       loadOverview();
     });
 
+    document.getElementById("lobbyLinkBtn").addEventListener("click", () => {
+      window.location.href = "/lobby.html";
+    });
     document.getElementById("refreshBtn").addEventListener("click", loadOverview);
     document.getElementById("startGameBtn").addEventListener("click", () => sendAction("start"));
     document.getElementById("finishGameBtn").addEventListener("click", () => sendAction("finish"));
