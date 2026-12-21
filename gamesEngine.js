@@ -248,10 +248,32 @@ function initializeGameState(room) {
     return;
   }
 
-if (gameKey === "minesweeper") {
-  launchSoloMinesweeper();
-  return;
-}
+  if (room.game_type === "minesweeper") {
+    const size = 10;
+    const mineCount = 14;
+    const board = createMineBoard(size, mineCount, -1);
+    for (const p of joined) p.score = 0;
+    room.status = "active";
+    room.current_turn_user_id = firstTurnId;
+    room.state = {
+      size,
+      mine_count: mineCount,
+      armed: false,
+      board,
+      opened_count: 0,
+      safe_total: size * size - mineCount,
+      combo: 0,
+      multiplier: 1,
+      pulse_charges: 1,
+      pulse_cells: [],
+      last_opened: [],
+      exploded_index: null,
+      summary: "Block Champ Modu (10x10): Güvenli blokları aç, kombo zinciri kur.",
+      winner_name: null,
+      logs,
+    };
+    return;
+  }
 
   if (room.game_type === "memory") {
     const cards = createMemoryDeck();
@@ -853,13 +875,6 @@ async function handleGamesApi({ req, res, path, parsedUrl, readBody, sendJson, t
 
   return false;
 }
-
-
-function launchSoloMinesweeper() {
-  const email = encodeURIComponent(currentUser?.email || "");
-  window.location.href = `/games.html?quick=minesweeper&mode=solo${email ? `&email=${email}` : ""}`;
-}
-
 
 module.exports = {
   EXTRA_GAME_TYPES,

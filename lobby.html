@@ -182,14 +182,6 @@
             <div class="game-tile-body"><span class="game-tile-title">Mayın Tarlası</span><span class="game-tile-sub">Direkt 10×10 solo başlat</span></div>
           </button>
 
-          <button type="button" class="game-tile" data-game="minesweeper" onclick="openGameSetup('minesweeper')">
-            <div class="game-frame" style="background: linear-gradient(135deg, #312e81 0%, #0f172a 100%);">
-              <span class="game-badge">8×8</span>
-              <svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="25" r="10" fill="#e2e8f0"/></svg>
-            </div>
-            <div class="game-tile-body"><span class="game-tile-title">Mayın Tarlası</span><span class="game-tile-sub">Solo / Çok Oyunculu</span></div>
-          </button>
-
           <button type="button" class="game-tile" data-game="memory" onclick="openGameSetup('memory')">
             <div class="game-frame" style="background: linear-gradient(135deg, #4c1d95 0%, #0f172a 100%);">
               <span class="game-badge">4×4</span>
@@ -562,7 +554,14 @@
       if (selectedGame === "texas" || selectedGame === "zpoker") await loadPokerData();
       else if (selectedGame) await loadGamesLists();
     }
-    if (currentUser) { applyLobbyLang(); refreshAllLobbyData(); }
+    if (currentUser) { applyLobbyLang(); refreshAllLobbyData(); 
+
+    function launchSoloMinesweeper() {
+      const email = encodeURIComponent(currentUser?.email || "");
+      window.location.href = `/games.html?quick=minesweeper&mode=solo${email ? `&email=${email}` : ""}`;
+    }
+
+  }
   </script>
 </body>
 </html>

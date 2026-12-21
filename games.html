@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -18,29 +17,11 @@
     .cell { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
     .mem-card { height: 64px; font-size: 22px; }
     pre { background: #0f172a; padding: 10px; border-radius: 6px; overflow: auto; }
-    .mines-hud {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      align-items: center;
-      font-size: 13px;
-      color: #e2e8f0;
-    }
-    .mines-pill {
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      padding: 5px 10px;
-    }
+    .mines-hud { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 13px; color: #e2e8f0; }
+    .mines-pill { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 5px 10px; }
     .mines-canvas {
-      width: 100%;
-      max-width: 500px;
-      border-radius: 14px;
-      border: 1px solid #334155;
-      background: #0b1120;
-      cursor: pointer;
-      display: block;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
+      width: 100%; max-width: 500px; border-radius: 14px; border: 1px solid #334155;
+      background: #0b1120; cursor: pointer; display: block; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
     }
   </style>
 </head>
@@ -120,12 +101,22 @@
         headers: { "Content-Type": "application/json" },
         ...opts,
       });
-      return res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return { ok: false, message: data.message || `HTTP ${res.status}`, ...data };
+      return data;
     }
 
     function setDirectSoloLayout(isDirectMinesweeper) {
       document.getElementById("createRoomCard").style.display = isDirectMinesweeper ? "none" : "block";
       document.getElementById("overviewCard").style.display = isDirectMinesweeper ? "none" : "block";
+    }
+
+    function showRoomError(title, msg) {
+      setDirectSoloLayout(false);
+      const card = document.getElementById("activeGameCard");
+      card.style.display = "block";
+      document.getElementById("gameTitleHeading").textContent = title;
+      document.getElementById("gameSummaryText").textContent = msg;
     }
 
     async function ensureQuickMinesweeperRoom() {
@@ -136,7 +127,11 @@
 
       setDirectSoloLayout(true);
       const email = getEmail();
-      if (!email) return false;
+      if (!email) {
+        showRoomError("Mayın Tarlası 10x10", "Solo oyun için önce e-posta girin.");
+        emailEl.focus();
+        return true;
+      }
 
       const data = await api("/api/games/create", {
         method: "POST",
@@ -150,10 +145,15 @@
       if (data.ok && data.room) {
         currentRoomId = data.room.id;
         currentRoom = data.room;
+        const nextUrl = new URL(location.href);
+        nextUrl.searchParams.set("roomId", String(currentRoom.id));
+        nextUrl.searchParams.set("email", email);
+        history.replaceState(null, "", nextUrl.pathname + nextUrl.search);
         renderRoom();
         return true;
       }
-      return false;
+      showRoomError("Mayın Tarlası 10x10", data.message || "Oyun servisi hatası.");
+      return true;
     }
 
     async function loadOverview() {
@@ -165,7 +165,10 @@
       }
 
       const data = await api(`/api/games/overview?email=${encodeURIComponent(email)}`);
-      if (!data.ok) return;
+      if (!data.ok) {
+        showRoomError("Oyunlar", data.message || "Oyun servisi hatası.");
+        return;
+      }
 
       const invitesBox = document.getElementById("invitesBox");
       invitesBox.innerHTML = (data.invites || [])
@@ -206,7 +209,10 @@
     window.openRoom = async (roomId) => {
       currentRoomId = roomId;
       const data = await api(`/api/games/room?email=${encodeURIComponent(getEmail())}&roomId=${roomId}`);
-      if (!data.ok) return;
+      if (!data.ok) {
+        showRoomError("Oda", data.message || "Oda açılamadı.");
+        return;
+      }
       currentRoom = data.room;
       setDirectSoloLayout(currentRoom.game_type === "minesweeper" && currentRoom.mode === "solo");
       renderRoom();
@@ -253,12 +259,8 @@
             const ang = (Math.PI * 2 * i) / 36 + Math.random() * 0.3;
             const spd = 1.5 + Math.random() * 4.2;
             mineAnimState.particles.push({
-              x: cx,
-              y: cy,
-              vx: Math.cos(ang) * spd,
-              vy: Math.sin(ang) * spd,
-              life: 1,
-              color: i % 2 === 0 ? "#fb7185" : "#facc15",
+              x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+              life: 1, color: i % 2 === 0 ? "#fb7185" : "#facc15",
             });
           }
         }
@@ -278,12 +280,8 @@
         return inX && inY ? r * size + c : -1;
       }
 
-      canvas.onmousemove = (e) => {
-        mineAnimState.hoverIdx = idxFromEvent(e);
-      };
-      canvas.onmouseleave = () => {
-        mineAnimState.hoverIdx = -1;
-      };
+      canvas.onmousemove = (e) => { mineAnimState.hoverIdx = idxFromEvent(e); };
+      canvas.onmouseleave = () => { mineAnimState.hoverIdx = -1; };
       canvas.oncontextmenu = (e) => {
         e.preventDefault();
         const idx = idxFromEvent(e);
@@ -297,14 +295,7 @@
         else sendAction("open_cell", { cellIndex: idx });
       };
 
-      const numColors = {
-        1: "#38bdf8",
-        2: "#4ade80",
-        3: "#fb7185",
-        4: "#c084fc",
-        5: "#fbbf24",
-        6: "#2dd4bf",
-      };
+      const numColors = { 1: "#38bdf8", 2: "#4ade80", 3: "#fb7185", 4: "#c084fc", 5: "#fbbf24", 6: "#2dd4bf" };
       const pulseSet = new Set(state.pulse_cells || []);
       const recentSet = new Set(state.last_opened || []);
 
@@ -355,11 +346,7 @@
 
         mineAnimState.particles = mineAnimState.particles.filter((p) => p.life > 0.02);
         for (const p of mineAnimState.particles) {
-          p.x += p.vx;
-          p.y += p.vy;
-          p.vx *= 0.94;
-          p.vy *= 0.94;
-          p.life *= 0.93;
+          p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy *= 0.94; p.life *= 0.93;
           ctx.globalAlpha = p.life;
           ctx.fillStyle = p.color;
           ctx.beginPath();
@@ -392,9 +379,7 @@
           (p) => p.status === "joined" && (!me || String(p.display_name || "").toLowerCase().includes(me.split("@")[0]))
         ) || (currentRoom.players || []).find((p) => p.status === "joined");
 
-      if (currentRoom.game_type !== "minesweeper") {
-        stopMinesweeperLoop();
-      }
+      if (currentRoom.game_type !== "minesweeper") stopMinesweeperLoop();
 
       if (currentRoom.game_type === "blackjack") {
         boardEl.innerHTML = `
@@ -485,6 +470,8 @@
         currentRoomId = data.room.id;
         setDirectSoloLayout(data.room.game_type === "minesweeper" && data.room.mode === "solo");
         await loadOverview();
+      } else {
+        showRoomError("Oda Oluşturma", data.message || "Oyun servisi hatası.");
       }
     });
 
@@ -505,5 +492,3 @@
   </script>
 </body>
 </html>
-```[cite: 3]
-
