@@ -5,7 +5,7 @@ const http = require("http");
 const express = require("express");
 const { Pool } = require("pg");
 
-const PORT = Number(process.env.PORT || 3000);
+const PORT = Number(process.env.PORT || 4000);
 const DATABASE_URL = process.env.DATABASE_URL;
 
 if (!DATABASE_URL) {
@@ -18,7 +18,7 @@ const pool = new Pool({
   ssl: process.env.PGSSL === "true" ? { rejectUnauthorized: false } : false,
 });
 
-const ALLOWED_POKER_VARIANTS = new Set(["texas", "zpoker"]);
+const ALLOWED_POKER_VARIANTS = new Set(["texas", "zpoker", "zpoker_open"]);
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
@@ -95,7 +95,7 @@ app.post("/api/poker/tables", requireAuth, async (req, res) => {
     const rawVariant = String(req.body?.variant || "texas").trim().toLowerCase();
     if (!ALLOWED_POKER_VARIANTS.has(rawVariant)) {
       return res.status(400).json({
-        error: "Unsupported poker variant. Only 'texas' and 'zpoker' are enabled.",
+        error: "Unsupported poker variant. Only 'texas', 'zpoker', and 'zpoker_open' are enabled.",
       });
     }
 
@@ -149,8 +149,8 @@ app.get("/api/poker/tables/:id", requireAuth, async (req, res) => {
   }
 });
 
-// Kaldırılan mini oyun API'si için açık 404
-app.all("/api/games*", (_req, res) => {
+// Kaldırılan mini oyun API'si için açık 404 (path-to-regexp v8+ uyumlu)
+app.use("/api/games", (_req, res) => {
   return res.status(404).json({ error: "Mini games have been removed." });
 });
 
