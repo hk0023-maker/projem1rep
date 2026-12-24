@@ -27,8 +27,10 @@ app.use(express.static(path.join(__dirname)));
 function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
+  const hasHeaderUser = Boolean(req.headers["x-user-id"]);
+  const allowDevFallback = process.env.SKIP_PASSWORD === "true";
 
-  if (!token && !req.headers["x-user-id"]) {
+  if (!token && !hasHeaderUser && !allowDevFallback) {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
@@ -40,6 +42,7 @@ function requireAuth(req, res, next) {
   req.user = { id: userId };
   return next();
 }
+
 
 // Sağlık kontrolü
 app.get("/api/health", async (_req, res) => {
