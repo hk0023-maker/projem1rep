@@ -24,7 +24,6 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname)));
 
-// Basit kimlik doğrulama middleware'i (kendi JWT/cookie/session yapınla değiştir)
 function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
@@ -33,7 +32,6 @@ function requireAuth(req, res, next) {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
-  // Geçici/örnek kimlik çözümleme: gerçek projede token doğrulayıp DB'den kullanıcı çek
   const userId = Number(req.headers["x-user-id"] || 1);
   if (!Number.isInteger(userId) || userId <= 0) {
     return res.status(401).json({ error: "Invalid user context" });
@@ -75,9 +73,18 @@ app.get("/api/auth/me", requireAuth, async (req, res) => {
 app.get("/api/poker/tables", requireAuth, async (_req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id, owner_id, variant, buy_in, max_seats, status, created_at
+      `SELECT id,
+              title,
+              owner_id,
+              game_type AS variant,
+              starting_chips AS buy_in,
+              max_seats,
+              status,
+              stage_status,
+              pot,
+              created_at
        FROM poker_tables
-       WHERE variant = ANY($1::text[])
+       WHERE game_type = ANY($1::text[])
          AND status <> 'closed'
        ORDER BY id DESC`,
       [Array.from(ALLOWED_POKER_VARIANTS)]
@@ -92,15 +99,18 @@ app.get("/api/poker/tables", requireAuth, async (_req, res) => {
 // Sadece Texas Hold'em ve zPoker masası oluştur
 app.post("/api/poker/tables", requireAuth, async (req, res) => {
   try {
-    const rawVariant = String(req.body?.variant || "texas").trim().toLowerCase();
+    const rawVariant = String(req.body?.variant || req.body?.game_type || "texas")
+      .trim()
+      .toLowerCase();
     if (!ALLOWED_POKER_VARIANTS.has(rawVariant)) {
       return res.status(400).json({
         error: "Unsupported poker variant. Only 'texas', 'zpoker', and 'zpoker_open' are enabled.",
       });
     }
 
-    const buyIn = Number(req.body?.buyIn ?? 1000);
-    const maxSeats = Number(req.body?.maxSeats ?? 6);
+    const buyIn = Number(req.body?.buyIn ?? req.body?.starting_chips ?? 1000);
+    const maxSeats = Number(req.body?.maxSeats ?? req.body?.max_seats ?? 6);
+    const title = String(req.body?.title || `${rawVariant.toUpperCase()} Masa`).trim().slice(0, 120);
 
     if (!Number.isFinite(buyIn) || buyIn < 100 || buyIn > 10000000) {
       return res.status(400).json({ error: "Invalid buyIn amount." });
@@ -110,10 +120,19 @@ app.post("/api/poker/tables", requireAuth, async (req, res) => {
     }
 
     const insert = await pool.query(
-      `INSERT INTO poker_tables (owner_id, variant, buy_in, max_seats, status)
-       VALUES ($1, $2, $3, $4, 'open')
-       RETURNING id, owner_id, variant, buy_in, max_seats, status, created_at`,
-      [req.user.id, rawVariant, Math.round(buyIn), maxSeats]
+      `INSERT INTO poker_tables (title, owner_id, game_type, starting_chips, max_seats, status, stage_status)
+       VALUES ($1, $2, $3, $4, $5, 'lobby', 'open')
+       RETURNING id,
+                 title,
+                 owner_id,
+                 game_type AS variant,
+                 starting_chips AS buy_in,
+                 max_seats,
+                 status,
+                 stage_status,
+                 pot,
+                 created_at`,
+      [title, req.user.id, rawVariant, Math.round(buyIn), maxSeats]
     );
 
     return res.status(201).json({ table: insert.rows[0] });
@@ -132,9 +151,18 @@ app.get("/api/poker/tables/:id", requireAuth, async (req, res) => {
     }
 
     const result = await pool.query(
-      `SELECT id, owner_id, variant, buy_in, max_seats, status, created_at
+      `SELECT id,
+              title,
+              owner_id,
+              game_type AS variant,
+              starting_chips AS buy_in,
+              max_seats,
+              status,
+              stage_status,
+              pot,
+              created_at
        FROM poker_tables
-       WHERE id = $1 AND variant = ANY($2::text[])`,
+       WHERE id = $1 AND game_type = ANY($2::text[])`,
       [tableId, Array.from(ALLOWED_POKER_VARIANTS)]
     );
 
@@ -149,7 +177,7 @@ app.get("/api/poker/tables/:id", requireAuth, async (req, res) => {
   }
 });
 
-// Kaldırılan mini oyun API'si için açık 404 (path-to-regexp v8+ uyumlu)
+// Kaldırılan mini oyun API'si için açık 404
 app.use("/api/games", (_req, res) => {
   return res.status(404).json({ error: "Mini games have been removed." });
 });
