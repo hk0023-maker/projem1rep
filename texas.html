@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salomanje — Texas Hold'em</title>
+  <style>
+    :root {
+      --bg: #07120e; --panel: #0f1d18; --panel-2: #0a1411; --border: #1e3a30;
+      --felt: #0b4f3a; --felt-dark: #063526; --text: #f9fafb; --muted: #9ca3af;
+      --accent: #22d3ee; --accent-text: #04131c; --gold: #fbbf24; --danger: #ef4444; --success: #22c55e;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      background: radial-gradient(circle at top, #0f3b2c 0%, var(--bg) 62%);
+      color: var(--text); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 24px; background: rgba(10, 20, 17, 0.94); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; }
+    .brand-badge {
+      width: 30px; height: 30px; border-radius: 8px; background: var(--gold); color: #1c1917;
+      display: grid; place-items: center; font-weight: 900;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      border: 1px solid var(--border); background: var(--panel); color: var(--text);
+      padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .btn-success { background: var(--success); color: #052e16; border-color: var(--success); }
+    .btn-danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
+    .container { max-width: 1160px; margin: 0 auto; padding: 24px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
+    .card {
+      background: rgba(15, 29, 24, 0.94); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px;
+    }
+    .card h2 { margin: 0 0 14px; font-size: 18px; }
+    .field { margin-bottom: 12px; }
+    label { display: block; margin-bottom: 6px; font-size: 13px; color: #d1fae5; font-weight: 500; }
+    select, input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid #2b4c40; background: var(--panel-2); color: var(--text); font-size: 14px; outline: none;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .check-group { display: flex; flex-wrap: wrap; gap: 14px; padding: 6px 0; }
+    .check-item { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+    .check-item input { width: auto; margin: 0; }
+    .list-item {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--border); margin-bottom: 10px;
+    }
+    .table-felt {
+      background: radial-gradient(circle at center, var(--felt) 0%, var(--felt-dark) 100%);
+      border: 4px solid #2a3f37; border-radius: 120px; padding: 28px 24px; margin-bottom: 18px;
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45);
+    }
+    .pot-line { text-align: center; font-size: 15px; font-weight: 700; color: var(--gold); margin-bottom: 14px; }
+    .cards-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; min-height: 78px; margin-bottom: 16px; }
+    .playing-card {
+      width: 54px; height: 76px; border-radius: 8px; background: #f8fafc; color: #0f172a;
+      display: grid; place-items: center; font-weight: 800; font-size: 16px;
+      border: 1px solid #cbd5e1; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+    .playing-card.red { color: #dc2626; }
+    .playing-card.back { background: #1e3a8a; color: #bfdbfe; border-color: #60a5fa; font-size: 13px; }
+    .seats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+    .seat {
+      padding: 10px 12px; border-radius: 12px; background: rgba(10, 20, 17, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12); font-size: 13px;
+    }
+    .seat.turn { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.3); }
+    .seat.folded { opacity: 0.55; }
+    .action-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .action-bar input { width: 120px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .toast { margin-top: 10px; font-size: 13px; min-height: 18px; }
+    .toast.ok { color: #4ade80; }
+    .toast.err { color: #f87171; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">TX</div>
+      <span>Texas Hold'em</span>
+    </div>
+    <div class="btn-row">
+      <span id="userLabel" class="muted"></span>
+      <button type="button" class="btn hidden" id="btnBackList" onclick="leaveToTexasLobby()">Masalar</button>
+      <a class="btn" href="/lobby.html">Lobby'ye Dön</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="lobbyView" class="grid-2">
+      <div class="card">
+        <h2>Yeni Texas Hold'em Masası</h2>
+        <form onsubmit="createTexasTable(event)">
+          <div class="field">
+            <label for="tableName">Masa Adı</label>
+            <input id="tableName" type="text" value="Texas Hold'em Masası" maxlength="60" required />
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="maxSeats">Koltuk Sayısı</label>
+              <select id="maxSeats">
+                <option value="2">2 Oyuncu</option>
+                <option value="4">4 Oyuncu</option>
+                <option value="6" selected>6 Oyuncu</option>
+                <option value="9">9 Oyuncu</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="startingChips">Başlangıç Çipi</label>
+              <input id="startingChips" type="number" min="100" step="50" value="1000" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="invitesInput">Davet Edilecekler (Virgülle)</label>
+            <input id="invitesInput" type="text" placeholder="nickname1, mail@ornek.com" />
+          </div>
+          <div class="field">
+            <label>Çıkarılacak Kartlar</label>
+            <div class="check-group">
+              <label class="check-item"><input type="checkbox" name="excludeRank" value="2" /> 2</label>
+              <label class="check-item"><input type="checkbox" name="excludeRank" value="3" /> 3</label>
+              <label class="check-item"><input type="checkbox" name="excludeRank" value="4" /> 4</label>
+              <label class="check-item"><input type="checkbox" name="excludeRank" value="5" /> 5</label>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-success" style="width:100%;padding:11px;">Masa Oluştur ve Aç</button>
+          <div id="createMsg" class="toast"></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Gelen Davetler</h2>
+        <div id="invitesList" class="muted">Yükleniyor...</div>
+        <h2 style="margin-top:20px;">Aktif Texas Masalarım</h2>
+        <div id="tablesList" class="muted">Yükleniyor...</div>
+      </div>
+    </section>
+
+    <section id="tableView" class="card hidden">
+      <div class="btn-row" style="justify-content:space-between;margin-bottom:14px;">
+        <div>
+          <h2 id="activeTableTitle" style="margin:0;">Texas Hold'em</h2>
+          <div id="activeTableMeta" class="muted"></div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="sendPokerAction('next_hand')">Yeni El</button>
+      </div>
+
+      <div class="table-felt">
+        <div id="potLine" class="pot-line">Pot: 0 · Aşama: —</div>
+        <div id="communityCards" class="cards-row"></div>
+        <div id="seatsGrid" class="seats-grid"></div>
+      </div>
+
+      <div class="card" style="background:var(--panel-2);margin-bottom:14px;">
+        <div class="muted" style="margin-bottom:8px;">Elimdeki Kartlar</div>
+        <div id="myCards" class="cards-row" style="min-height:68px;margin-bottom:0;justify-content:flex-start;"></div>
+      </div>
+
+      <div class="action-bar">
+        <button type="button" class="btn btn-danger" onclick="sendPokerAction('fold')">Pas (Fold)</button>
+        <button type="button" class="btn" onclick="sendPokerAction('check')">Bekle (Check)</button>
+        <button type="button" class="btn btn-primary" onclick="sendPokerAction('call')">Gör (Call)</button>
+        <input id="betAmount" type="number" min="10" step="10" value="50" aria-label="Bahis Miktarı" />
+        <button type="button" class="btn btn-success" onclick="sendBetOrRaise()">Bahis / Artır</button>
+      </div>
+      <div id="actionMsg" class="toast"></div>
+    </section>
+  </main>
+
+  <script>
+    const VARIANT = "texas";
+    const params = new URLSearchParams(location.search);
+    const currentEmail = (() => {
+      if (params.get("email")) return params.get("email");
+      try {
+        const raw = sessionStorage.getItem("projem_user") || localStorage.getItem("salomanje_user");
+        const parsed = raw ? JSON.parse(raw) : null;
+        return parsed?.email || parsed?.user?.email || "";
+      } catch { return ""; }
+    })();
+
+    if (!currentEmail) window.location.replace("/index.html");
+    document.getElementById("userLabel").textContent = currentEmail;
+
+    let activeTableId = params.get("tableId") || "";
+    let pollTimer = null;
+
+    function esc(v) {
+      return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function setToast(id, msg, ok = false) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = msg || "";
+      el.className = `toast ${msg ? (ok ? "ok" : "err") : ""}`;
+    }
+
+    function renderCardEl(card) {
+      if (!card || card.hidden) return `<div class="playing-card back">TX</div>`;
+      const rank = card.rank ?? card.r ?? "?";
+      const suit = card.suit ?? card.s ?? "";
+      const isRed = suit === "♥" || suit === "♦" || suit === "h" || suit === "d";
+      return `<div class="playing-card ${isRed ? "red" : ""}">${esc(rank)}${esc(suit)}</div>`;
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, Object.assign({}, opts, {
+        headers: Object.assign({ "Content-Type": "application/json" }, opts.headers || {}),
+      }));
+      const data = await res.json().catch(() => ({}));
+      return { res, data };
+    }
+
+    async function loadTexasLobby() {
+      const { res, data } = await api(`/api/poker?email=${encodeURIComponent(currentEmail)}`);
+      const invEl = document.getElementById("invitesList");
+      const tblEl = document.getElementById("tablesList");
+      if (!res.ok) {
+        invEl.textContent = "Davet bilgisi alınamadı.";
+        tblEl.textContent = "Masa listesi alınamadı.";
+        return;
+      }
+      const invites = (data.invites || []).filter((i) => (i.variant || "texas") === VARIANT);
+      const tables = (data.tables || []).filter((t) => (t.variant || "texas") === VARIANT);
+
+      invEl.innerHTML = invites.length
+        ? invites.map((i) => `<div class="list-item"><strong>${esc(i.table_name || i.name || "Texas Masası")}</strong><button class="btn btn-success" onclick="openTable('${esc(i.table_id || i.id)}')">Katıl</button></div>`).join("")
+        : `<div class="muted">Bekleyen Texas daveti yok.</div>`;
+
+      tblEl.innerHTML = tables.length
+        ? tables.map((t) => `<div class="list-item"><div><strong>${esc(t.name || t.title || "Texas Masası")}</strong><div class="muted">El #${esc(t.hand_number || 0)}</div></div><button class="btn btn-primary" onclick="openTable('${esc(t.id)}')">Aç</button></div>`).join("")
+        : `<div class="muted">Aktif Texas masası yok.</div>`;
+    }
+
+    async function createTexasTable(e) {
+      e.preventDefault();
+      const name = document.getElementById("tableName").value.trim() || "Texas Hold'em Masası";
+      const max_seats = Number(document.getElementById("maxSeats").value) || 6;
+      const starting_chips = Number(document.getElementById("startingChips").value) || 1000;
+      const invites = document.getElementById("invitesInput").value.split(",").map((s) => s.trim()).filter(Boolean);
+      const excluded_ranks = Array.from(document.querySelectorAll('input[name="excludeRank"]:checked')).map((el) => Number(el.value));
+
+      const { res, data } = await api("/api/poker/tables", {
+        method: "POST",
+        body: JSON.stringify({ email: currentEmail, name, variant: VARIANT, max_seats, starting_chips, excluded_ranks, invites }),
+      });
+      if (!res.ok || data.ok === false) {
+        setToast("createMsg", data.message || "Masa oluşturulamadı.", false);
+        return;
+      }
+      const id = data.id || data.table?.id;
+      if (id) openTable(id);
+    }
+
+    function openTable(tableId) {
+      activeTableId = String(tableId);
+      const next = new URL(location.href);
+      next.searchParams.set("tableId", activeTableId);
+      history.replaceState(null, "", next.pathname + next.search);
+      document.getElementById("lobbyView").classList.add("hidden");
+      document.getElementById("tableView").classList.remove("hidden");
+      document.getElementById("btnBackList").classList.remove("hidden");
+      pollTableState();
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(pollTableState, 2500);
+    }
+
+    function leaveToTexasLobby() {
+      activeTableId = "";
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      const next = new URL(location.href);
+      next.searchParams.delete("tableId");
+      history.replaceState(null, "", next.pathname + next.search);
+      document.getElementById("tableView").classList.add("hidden");
+      document.getElementById("lobbyView").classList.remove("hidden");
+      document.getElementById("btnBackList").classList.add("hidden");
+      loadTexasLobby();
+    }
+
+    async function pollTableState() {
+      if (!activeTableId) return;
+      const { res, data } = await api(`/api/poker/${encodeURIComponent(activeTableId)}?email=${encodeURIComponent(currentEmail)}`);
+      if (!res.ok || !data.table) return;
+      const t = data.table;
+      const state = t.state || data.state || {};
+      document.getElementById("activeTableTitle").textContent = t.name || "Texas Hold'em";
+      document.getElementById("activeTableMeta").textContent = `Varyant: Texas Hold'em · El #${state.hand_number || t.hand_number || 0}`;
+      document.getElementById("potLine").textContent = `Pot: ${state.pot ?? 0} · Aşama: ${state.street || state.phase || "preflop"}`;
+
+      const comm = state.community || state.board || [];
+      document.getElementById("communityCards").innerHTML = comm.length ? comm.map(renderCardEl).join("") : `<span class="muted">Ortak kart bekleniyor</span>`;
+
+      const seats = state.seats || t.seats || [];
+      document.getElementById("seatsGrid").innerHTML = seats.map((s, idx) => {
+        const isTurn = idx === state.turn_index || s.email === state.current_turn;
+        return `<div class="seat ${isTurn ? "turn" : ""} ${s.folded ? "folded" : ""}">
+          <div><strong>${esc(s.nickname || s.email || `Koltuk ${idx + 1}`)}</strong></div>
+          <div class="muted">Çip: ${esc(s.chips ?? 0)} · Bahis: ${esc(s.bet ?? 0)}</div>
+        </div>`;
+      }).join("");
+
+      const mySeat = seats.find((s) => s.email === currentEmail) || {};
+      const hole = mySeat.cards || data.hole_cards || [];
+      document.getElementById("myCards").innerHTML = hole.length ? hole.map(renderCardEl).join("") : `<span class="muted">Kart yok</span>`;
+    }
+
+    async function sendPokerAction(action, amount = 0) {
+      if (!activeTableId) return;
+      const { res, data } = await api(`/api/poker/${encodeURIComponent(activeTableId)}/action`, {
+        method: "POST",
+        body: JSON.stringify({ email: currentEmail, action, amount }),
+      });
+      if (!res.ok || data.ok === false) {
+        setToast("actionMsg", data.message || "Aksiyon reddedildi.", false);
+        return;
+      }
+      setToast("actionMsg", "Aksiyon işlendi.", true);
+      pollTableState();
+    }
+
+    function sendBetOrRaise() {
+      const amount = Number(document.getElementById("betAmount").value) || 0;
+      sendPokerAction("raise", amount);
+    }
+
+    if (activeTableId) openTable(activeTableId);
+    else loadTexasLobby();
+  </script>
+</body>
+</html>

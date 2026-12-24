@@ -3,617 +3,443 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Salomanje — Lobby</title>
+  <title>Lobi — Poker</title>
   <style>
     :root {
-      --bg: #0b1120; --panel: #111827; --panel-2: #0f172a; --border: #1f2937;
-      --text: #f9fafb; --muted: #9ca3af; --accent: #22d3ee; --accent-text: #04131c;
-      --success: #22c55e; --danger: #ef4444;
+      --bg: #0c1117;
+      --panel: #141c24;
+      --panel-2: #1b2632;
+      --text: #e8eef5;
+      --muted: #93a4b8;
+      --accent: #22c55e;
+      --accent-2: #3b82f6;
+      --border: #283645;
+      --danger: #ef4444;
     }
-    *, *::before, *::after { box-sizing: border-box; }
+
+    * { box-sizing: border-box; }
+
     body {
-      margin: 0; min-height: 100vh;
-      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
-      color: var(--text); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #172330 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
     }
-    .topbar {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 14px 24px; background: rgba(15, 23, 42, 0.92); border-bottom: 1px solid var(--border);
-      position: sticky; top: 0; z-index: 10;
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(12, 17, 23, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; }
-    .brand-badge {
-      width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: var(--accent-text);
-      display: grid; place-items: center; font-weight: 800;
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
     }
-    .user-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .user-chip {
-      display: flex; align-items: center; gap: 8px; padding: 6px 12px;
-      border-radius: 999px; background: var(--panel); border: 1px solid var(--border); font-size: 13px;
+
+    .user-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.92rem;
     }
-    .avatar-dot {
-      width: 22px; height: 22px; border-radius: 50%; background: rgba(34, 211, 238, 0.18); color: var(--accent);
-      display: grid; place-items: center; font-size: 11px; font-weight: 700; overflow: hidden;
+
+    .chip-badge {
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #86efac;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 600;
     }
-    .avatar-dot img { width: 100%; height: 100%; object-fit: cover; }
-    select, input, textarea, button { font-family: inherit; }
-    select, input, textarea {
-      width: 100%; padding: 10px 12px; border-radius: 10px;
-      border: 1px solid #334155; background: var(--panel-2); color: var(--text); font-size: 14px; outline: none;
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
     }
-    select:focus, input:focus, textarea:focus { border-color: var(--accent); }
-    .topbar select { width: auto; padding: 7px 10px; font-size: 13px; }
-    .btn {
-      border: 1px solid var(--border); background: var(--panel); color: var(--text);
-      padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+
+    button:hover {
+      background: #243344;
+      border-color: #3d5268;
     }
-    .btn-primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-    .btn-success { background: var(--success); color: #052e16; border-color: var(--success); }
-    .btn-danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
-    .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
-    .nav-tabs {
-      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px;
-      border-bottom: 1px solid var(--border); padding-bottom: 12px;
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #06210f;
+      font-weight: 700;
     }
-    .nav-tab {
-      border: 1px solid var(--border); background: var(--panel); color: var(--muted);
-      padding: 9px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer;
+
+    button.primary:hover {
+      background: #16a34a;
     }
-    .nav-tab.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-    .games-launcher {
-      background: rgba(17, 24, 39, 0.92); border: 1px solid var(--border);
-      border-radius: 16px; padding: 18px 20px; margin-bottom: 20px;
+
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      gap: 24px;
     }
-    .games-launcher-head {
-      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px;
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .tab-btn.active {
+      background: var(--accent-2);
+      border-color: var(--accent-2);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .panel h2 {
+      margin: 0 0 14px;
+      font-size: 1.15rem;
+    }
+
+    .game-tiles-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .game-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      text-align: left;
+      padding: 22px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #1b2735, #121922);
+      border: 1px solid var(--border);
+      min-height: 140px;
+    }
+
+    .game-tile:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .game-tile-tag {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.14);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .game-tile-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .game-tile-sub {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .tables-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
       margin-bottom: 14px;
     }
-    .games-launcher-head h2 { margin: 0; font-size: 18px; }
-    .game-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
-    .game-tile {
-      display: flex; flex-direction: column; text-align: left; padding: 0; border-radius: 14px; overflow: hidden;
-      border: 1px solid #263349; background: var(--panel-2); color: var(--text); cursor: pointer;
-      transition: transform 0.14s ease, border-color 0.14s ease;
+
+    .create-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
     }
-    .game-tile:hover { transform: translateY(-2px); border-color: var(--accent); }
-    .game-tile.selected { border-color: var(--success); box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.35); }
-    .game-frame {
-      width: 100%; height: 84px; display: flex; align-items: center; justify-content: center; position: relative;
+
+    select, input {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
       border-bottom: 1px solid var(--border);
     }
-    .game-badge {
-      position: absolute; top: 8px; right: 8px; font-size: 10px; font-weight: 700;
-      padding: 2px 7px; border-radius: 999px; background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.35); color: #e2e8f0;
-    }
-    .game-tile-body { padding: 11px 12px; display: flex; flex-direction: column; gap: 3px; }
-    .game-tile-title { font-size: 14px; font-weight: 700; }
-    .game-tile-sub { font-size: 12px; color: var(--muted); }
-    .setup-drawer { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 18px; }
-    .setup-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-    .setup-drawer-head h3 { margin: 0; font-size: 17px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
-    .card { background: rgba(17, 24, 39, 0.92); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
-    .card h2 { margin: 0 0 14px; font-size: 18px; }
-    .field { margin-bottom: 12px; }
-    label { display: block; margin-bottom: 6px; font-size: 13px; color: #cbd5e1; font-weight: 500; }
-    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .check-group { display: flex; flex-wrap: wrap; gap: 14px; padding: 8px 0; }
-    .check-item { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #e2e8f0; cursor: pointer; }
-    .check-item input { width: auto; margin: 0; }
-    .list-item {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--border); margin-bottom: 10px;
-    }
-    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-    .muted { color: var(--muted); font-size: 13px; }
-    .toast { margin-top: 12px; font-size: 13px; min-height: 18px; }
-    .toast.ok { color: #4ade80; }
-    .toast.err { color: #f87171; }
-    .hidden { display: none !important; }
+
+    th { color: var(--muted); font-weight: 600; }
+
+    .hidden { display: none; }
+    .muted { color: var(--muted); }
+    .status-msg { margin-top: 10px; font-size: 0.88rem; color: #93c5fd; }
   </style>
 </head>
 <body>
-  <header class="topbar">
+  <header>
     <div class="brand">
-      <div class="brand-badge">S</div>
-      <span>Salomanje · Lobby</span>
+      <span>Poker Lobisi</span>
     </div>
-    <div class="user-controls">
-      <div class="user-chip">
-        <span id="headerAvatar" class="avatar-dot">?</span>
-        <span id="headerUserLabel">—</span>
-      </div>
-      <select id="langSelect" aria-label="Language" onchange="changeLobbyLang(this.value)">
-        <option value="tr">Türkçe</option>
-        <option value="en">English</option>
-      </select>
-      <button type="button" id="btnRefresh" class="btn" onclick="refreshAllLobbyData()">Yenile</button>
-      <button type="button" id="btnLogout" class="btn btn-danger" onclick="logoutLobby()">Çıkış</button>
+    <div class="user-bar">
+      <span id="usernameLabel" class="muted">Misafir</span>
+      <span id="balanceLabel" class="chip-badge">0 çip</span>
+      <button id="refreshBtn" type="button">Yenile</button>
+      <button id="logoutBtn" type="button">Çıkış</button>
     </div>
   </header>
 
-  <main class="container">
-    <nav class="nav-tabs" role="tablist">
-      <button type="button" class="nav-tab active" data-tab="poker" onclick="switchLobbyTab('poker')" id="tabPoker">Oyunlar</button>
-      <button type="button" class="nav-tab" data-tab="friends" onclick="switchLobbyTab('friends')" id="tabFriends">Arkadaşlar</button>
-      <button type="button" class="nav-tab" data-tab="groups" onclick="switchLobbyTab('groups')" id="tabGroups">Gruplar</button>
-      <button type="button" class="nav-tab" data-tab="profile" onclick="switchLobbyTab('profile')" id="tabProfile">Profil &amp; Avatar</button>
+  <main>
+    <nav class="tabs" aria-label="Lobi Bölümleri">
+      <button id="tabPoker" class="tab-btn active" type="button" onclick="switchTab('poker')">Poker</button>
+      <button id="tabSocial" class="tab-btn" type="button" onclick="switchTab('social')">Sosyal</button>
+      <button id="tabProfile" class="tab-btn" type="button" onclick="switchTab('profile')">Profil</button>
     </nav>
 
-    <section id="panel-poker">
-      <div class="games-launcher">
-        <div class="games-launcher-head">
-          <h2>Oyunlar</h2>
-          <span class="muted">Solo oyunlar anında açılır; çoklu destekli oyunlarda mod, oyuncu sayısı ve davet seçebilirsiniz.</span>
-        </div>
+    <section id="sectionPoker" class="panel">
+      <h2>Oyun Seç</h2>
+      <div id="gameTilesGrid" class="game-tiles-grid">
+        <button type="button" class="game-tile" data-game="texas" onclick="openGame('texas')">
+          <span class="game-tile-tag">Aktif</span>
+          <span class="game-tile-title">Texas Hold'em</span>
+          <span class="game-tile-sub">Klasik çok oyunculu masa</span>
+        </button>
 
-        <div class="game-tiles" id="gameTilesGrid">
-          <button type="button" class="game-tile" data-game="minesweeper" onclick="launchGameDirect('minesweeper')">
-            <div class="game-frame" style="background: linear-gradient(135deg, #312e81 0%, #0f172a 100%);">
-              <span class="game-badge">SOLO</span>
-              <svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="25" r="10" fill="#e2e8f0"/></svg>
-            </div>
-            <div class="game-tile-body"><span class="game-tile-title">Mayın Tarlası</span><span class="game-tile-sub">Tek tıkla hemen başlar</span></div>
-          </button>
-
-          <button type="button" class="game-tile" data-game="blackjack" onclick="openGameFlow('blackjack')">
-            <div class="game-frame" style="background: linear-gradient(135deg, #7f1d1d 0%, #0f172a 100%);">
-              <span class="game-badge">SOLO / MP</span>
-              <svg viewBox="0 0 48 48" fill="none"><rect x="12" y="8" width="24" height="32" rx="4" fill="#fef2f2"/><text x="24" y="30" text-anchor="middle" fill="#991b1b" font-size="15" font-weight="800">21</text></svg>
-            </div>
-            <div class="game-tile-body"><span class="game-tile-title">Blackjack 21</span><span class="game-tile-sub">Solo başlat veya oyuncu davet et</span></div>
-          </button>
-
-          <button type="button" class="game-tile" data-game="dice" onclick="openGameFlow('dice')">
-            <div class="game-frame" style="background: linear-gradient(135deg, #78350f 0%, #0f172a 100%);">
-              <span class="game-badge">SOLO / MP</span>
-              <svg viewBox="0 0 48 48" fill="none"><rect x="11" y="11" width="26" height="26" rx="6" fill="#fef3c7"/><circle cx="19" cy="19" r="2.5" fill="#78350f"/><circle cx="29" cy="29" r="2.5" fill="#78350f"/></svg>
-            </div>
-            <div class="game-tile-body"><span class="game-tile-title">Zar Düellosu</span><span class="game-tile-sub">Solo veya çoklu oturum</span></div>
-          </button>
-
-          <button type="button" class="game-tile" data-game="memory" onclick="openGameFlow('memory')">
-            <div class="game-frame" style="background: linear-gradient(135deg, #4c1d95 0%, #0f172a 100%);">
-              <span class="game-badge">SOLO / MP</span>
-              <svg viewBox="0 0 48 48" fill="none"><rect x="10" y="12" width="12" height="24" rx="3" fill="#ddd6fe"/><rect x="26" y="12" width="12" height="24" rx="3" fill="#a78bfa"/></svg>
-            </div>
-            <div class="game-tile-body"><span class="game-tile-title">Hafıza Kartları</span><span class="game-tile-sub">Solo veya çoklu oturum</span></div>
-          </button>
-
-          <button type="button" class="game-tile" data-game="guess" onclick="openGameFlow('guess')">
-            <div class="game-frame" style="background: linear-gradient(135deg, #0f766e 0%, #0f172a 100%);">
-              <span class="game-badge">SOLO / MP</span>
-              <svg viewBox="0 0 48 48" fill="none"><rect x="8" y="14" width="32" height="20" rx="5" fill="#ccfbf1"/><text x="24" y="29" text-anchor="middle" fill="#115e59" font-size="13" font-weight="800">1-6</text></svg>
-            </div>
-            <div class="game-tile-body"><span class="game-tile-title">Sayı Tahmini</span><span class="game-tile-sub">Solo veya çoklu oturum</span></div>
-          </button>
-
-          <button type="button" class="game-tile" data-game="rps" onclick="openGameFlow('rps')">
-            <div class="game-frame" style="background: linear-gradient(135deg, #831843 0%, #0f172a 100%);">
-              <span class="game-badge">MP</span>
-              <svg viewBox="0 0 48 48" fill="none"><polygon points="24,9 38,19 33,37 15,37 10,19" fill="#fce7f3"/><circle cx="24" cy="24" r="5" fill="#9d174d"/></svg>
-            </div>
-            <div class="game-tile-body"><span class="game-tile-title">Taş-Kağıt-Makas Plus</span><span class="game-tile-sub">Oyuncu sayısı &amp; davet</span></div>
-          </button>
-
-          <button type="button" class="game-tile" data-game="texas" onclick="openGameFlow('texas')">
-            <div class="game-frame" style="background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%);">
-              <span class="game-badge">MP</span>
-              <svg viewBox="0 0 48 48" fill="none"><rect x="9" y="7" width="20" height="28" rx="3" fill="#f8fafc"/><rect x="19" y="13" width="20" height="28" rx="3" fill="#cbd5e1"/></svg>
-            </div>
-            <div class="game-tile-body"><span class="game-tile-title">Texas Hold'em</span><span class="game-tile-sub">Oyuncu sayısı, çip &amp; davet</span></div>
-          </button>
-
-          <button type="button" class="game-tile" data-game="zpoker" onclick="openGameFlow('zpoker')">
-            <div class="game-frame" style="background: linear-gradient(135deg, #164e63 0%, #0f172a 100%);">
-              <span class="game-badge">MP</span>
-              <svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="15" stroke="#22d3ee" stroke-width="2.5" stroke-dasharray="6 4"/><text x="24" y="29" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="800">Z</text></svg>
-            </div>
-            <div class="game-tile-body"><span class="game-tile-title">zPoker</span><span class="game-tile-sub">Oyuncu sayısı, çip &amp; davet</span></div>
-          </button>
-        </div>
-
-        <div id="setupDrawer" class="setup-drawer hidden">
-          <div class="setup-drawer-head">
-            <h3 id="setupDrawerTitle">Oyun Başlatma</h3>
-            <button type="button" class="btn" onclick="closeGameSetup()">Kapat</button>
-          </div>
-          <div class="grid-2">
-            <div class="card">
-              <form id="dynamicSetupForm" onsubmit="submitGameFlow(event)">
-                <div class="field" id="modeFieldWrap">
-                  <label for="flowMode">Başlatma Modu</label>
-                  <select id="flowMode" onchange="syncFlowFields()">
-                    <option value="solo">Solo Hemen Başlat</option>
-                    <option value="multi">Çok Oyunculu (Oyuncu Sayısı &amp; Davet)</option>
-                  </select>
-                </div>
-
-                <div class="field" id="playerCountWrap">
-                  <label for="playerCount">Oyuncu Sayısı</label>
-                  <select id="playerCount">
-                    <option value="2">2 Oyuncu</option>
-                    <option value="3">3 Oyuncu</option>
-                    <option value="4" selected>4 Oyuncu</option>
-                    <option value="6">6 Oyuncu</option>
-                    <option value="8">8 Oyuncu</option>
-                    <option value="9">9 Oyuncu</option>
-                  </select>
-                </div>
-
-                <div class="field" id="inviteFieldWrap">
-                  <label for="inviteTargets">Davet Edilecekler (Nickname veya E-posta, virgülle)</label>
-                  <input id="inviteTargets" type="text" placeholder="nickname1, ornek@mail.com" />
-                </div>
-
-                <div id="pokerFields" class="hidden">
-                  <div class="row-2">
-                    <div class="field">
-                      <label for="gameVariant">Poker Varyantı</label>
-                      <select id="gameVariant">
-                        <option value="texas">Texas Hold'em</option>
-                        <option value="zpoker">zPoker</option>
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label for="startingChips">Başlangıç Çipi</label>
-                      <input id="startingChips" type="number" min="100" step="50" value="1000" />
-                    </div>
-                  </div>
-                  <div class="field">
-                    <label>Deste Ayarı (Çıkarılacak Kartlar)</label>
-                    <div class="check-group">
-                      <label class="check-item"><input type="checkbox" name="excludeRank" value="2" /> 2</label>
-                      <label class="check-item"><input type="checkbox" name="excludeRank" value="3" /> 3</label>
-                      <label class="check-item"><input type="checkbox" name="excludeRank" value="4" /> 4</label>
-                      <label class="check-item"><input type="checkbox" name="excludeRank" value="5" /> 5</label>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="btn-row">
-                  <button type="submit" id="btnSubmitFlow" class="btn btn-success" style="flex:1;padding:11px;">Oyunu Başlat</button>
-                  <button type="button" id="btnQuickSolo" class="btn btn-primary hidden" style="padding:11px;" onclick="startSelectedSolo()">Solo Başlat</button>
-                </div>
-                <div id="pokerMsg" class="toast"></div>
-              </form>
-            </div>
-
-            <div class="card">
-              <h2 id="invitesTitle">Gelen Davetler</h2>
-              <div id="invitesList" class="muted">Bekleyen davet yok.</div>
-              <h2 id="activeTablesTitle" style="margin-top:22px;">Devam Eden Oyunlarım</h2>
-              <div id="activeTablesList" class="muted">Aktif oyun bulunmuyor.</div>
-            </div>
-          </div>
-        </div>
+        <button type="button" class="game-tile" data-game="zpoker" onclick="openGame('zpoker')">
+          <span class="game-tile-tag">Aktif</span>
+          <span class="game-tile-title">zPoker</span>
+          <span class="game-tile-sub">Birleşik poker varyantı</span>
+        </button>
       </div>
-    </section>
 
-    <section id="panel-friends" class="grid-2 hidden">
-      <div class="card">
-        <h2>Arkadaş Ekle</h2>
-        <form onsubmit="addFriend(event)">
-          <div class="field"><label for="friendQuery">E-posta veya Kullanıcı Adı</label><input id="friendQuery" type="text" required /></div>
-          <button type="submit" class="btn btn-primary">Arkadaşlık İsteği Gönder</button>
-          <div id="friendsMsg" class="toast"></div>
-        </form>
-        <h3 style="font-size:15px;margin:18px 0 8px;">Giden Bekleyen İstekler</h3>
-        <div id="outgoingFriendsList" class="muted">Bekleyen giden istek yok.</div>
-      </div>
-      <div class="card">
-        <h2>Arkadaş Listem</h2>
-        <div id="incomingFriendsList" style="margin-bottom:12px;"></div>
-        <div id="friendsList" class="muted">Henüz arkadaş eklenmemiş.</div>
-      </div>
-    </section>
+      <hr style="border: 0; border-top: 1px solid var(--border); margin: 24px 0;" />
 
-    <section id="panel-groups" class="grid-2 hidden">
-      <div class="card">
-        <h2>Yeni Grup Oluştur</h2>
-        <form onsubmit="createGroup(event)">
-          <div class="field"><label for="groupName">Grup Adı</label><input id="groupName" type="text" required maxlength="60" /></div>
-          <div class="field"><label for="groupMembers">Üyeler (Virgülle Ayır)</label><input id="groupMembers" type="text" /></div>
-          <button type="submit" class="btn btn-primary">Grup Oluştur</button>
-          <div id="groupsMsg" class="toast"></div>
+      <div class="tables-header">
+        <h2 style="margin: 0;">Açık Masalar</h2>
+        <form id="createTableForm" class="create-form">
+          <select id="tableVariant" name="variant" aria-label="Varyant">
+            <option value="texas">Texas Hold'em</option>
+            <option value="zpoker">zPoker</option>
+          </select>
+          <input id="tableBuyIn" name="buyIn" type="number" min="100" step="100" value="1000" aria-label="Buy-in" />
+          <select id="tableMaxSeats" name="maxSeats" aria-label="Koltuk Sayısı">
+            <option value="6">6 Koltuk</option>
+            <option value="9">9 Koltuk</option>
+          </select>
+          <button type="submit" class="primary">Masa Aç</button>
         </form>
       </div>
-      <div class="card">
-        <h2>Gruplarım</h2>
-        <div id="groupInvitesList" style="margin-bottom:12px;"></div>
-        <div id="groupsList" class="muted">Henüz grup bulunmuyor.</div>
+
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Masa</th>
+              <th>Varyant</th>
+              <th>Buy-In</th>
+              <th>Oyuncular</th>
+              <th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="tablesBody">
+            <tr><td colspan="5" class="muted">Masalar yükleniyor...</td></tr>
+          </tbody>
+        </table>
       </div>
+      <div id="lobbyStatus" class="status-msg"></div>
     </section>
 
-    <section id="panel-profile" class="card hidden" style="max-width:560px;">
-      <h2>Profil &amp; Avatar</h2>
-      <form onsubmit="saveProfile(event)">
-        <div class="field"><label for="profileEmail">E-posta</label><input id="profileEmail" type="email" disabled /></div>
-        <div class="field"><label for="profileNickname">Kullanıcı Adı</label><input id="profileNickname" type="text" maxlength="32" /></div>
-        <div class="field"><label for="profileAvatarUrl">Avatar URL veya Veri</label><input id="profileAvatarUrl" type="text" /></div>
-        <button type="submit" class="btn btn-primary">Kaydet</button>
-        <div id="profileMsg" class="toast"></div>
-      </form>
+    <section id="sectionSocial" class="panel hidden">
+      <h2>Arkadaşlar ve Gruplar</h2>
+      <p class="muted">Sosyal verileriniz mevcut API uçlarından yüklenir.</p>
+      <div id="socialContent" class="muted">Henüz veri yok.</div>
+    </section>
+
+    <section id="sectionProfile" class="panel hidden">
+      <h2>Profil</h2>
+      <div id="profileContent" class="muted">Yükleniyor...</div>
     </section>
   </main>
 
   <script>
-    const GAME_META = {
-      minesweeper: { title: "Mayın Tarlası", kind: "extra", soloOnly: true, allowSolo: true, maxPlayers: 1 },
-      blackjack:   { title: "Blackjack 21", kind: "extra", soloOnly: false, allowSolo: true, maxPlayers: 6 },
-      dice:        { title: "Zar Düellosu", kind: "extra", soloOnly: false, allowSolo: true, maxPlayers: 6 },
-      memory:      { title: "Hafıza Kartları", kind: "extra", soloOnly: false, allowSolo: true, maxPlayers: 6 },
-      guess:       { title: "Sayı Tahmini", kind: "extra", soloOnly: false, allowSolo: true, maxPlayers: 6 },
-      rps:         { title: "Taş-Kağıt-Makas Plus", kind: "extra", soloOnly: false, allowSolo: false, maxPlayers: 6 },
-      texas:       { title: "Texas Hold'em", kind: "poker", soloOnly: false, allowSolo: false, maxPlayers: 9 },
-      zpoker:      { title: "zPoker", kind: "poker", soloOnly: false, allowSolo: false, maxPlayers: 6 },
+    const GAME_ROUTES = {
+      texas: "/texas.html",
+      zpoker: "/zpoker.html",
     };
 
-    function getSessionUser() {
-      try {
-        const raw = sessionStorage.getItem("projem_user") || localStorage.getItem("salomanje_user");
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        const email = parsed?.email || parsed?.user?.email;
-        return email ? Object.assign({}, parsed.user || parsed, { email }) : null;
-      } catch { return null; }
+    function openGame(gameKey) {
+      const route = GAME_ROUTES[gameKey];
+      if (!route) return;
+      window.location.href = route;
     }
 
-    const currentUser = getSessionUser();
-    if (!currentUser) window.location.replace("/index.html");
-
-    let currentLang = (localStorage.getItem("lang") || localStorage.getItem("salomanje_lang") || currentUser?.lang || "tr").toLowerCase().slice(0, 2);
-    let selectedGame = null;
-
-    function applyLobbyLang() {
-      document.documentElement.lang = currentLang;
-      document.getElementById("langSelect").value = currentLang;
-    }
-    function changeLobbyLang(lang) {
-      currentLang = lang === "en" ? "en" : "tr";
-      localStorage.setItem("lang", currentLang);
-      localStorage.setItem("salomanje_lang", currentLang);
-      applyLobbyLang();
-      refreshAllLobbyData();
-    }
-
-    async function launchGameDirect(gameKey) {
-      const email = encodeURIComponent(currentUser?.email || "");
-      if (gameKey === "minesweeper") {
-        window.location.href = `/games.html?quick=minesweeper&mode=solo${email ? `&email=${email}` : ""}`;
+    function switchTab(tab) {
+      const map = {
+        poker: "sectionPoker",
+        social: "sectionSocial",
+        profile: "sectionProfile",
+      };
+      for (const [key, id] of Object.entries(map)) {
+        document.getElementById(id).classList.toggle("hidden", key !== tab);
       }
+      document.getElementById("tabPoker").classList.toggle("active", tab === "poker");
+      document.getElementById("tabSocial").classList.toggle("active", tab === "social");
+      document.getElementById("tabProfile").classList.toggle("active", tab === "profile");
     }
 
-    function syncPlayerCountOptions(maxPlayers) {
-      const sel = document.getElementById("playerCount");
-      const options = [2, 3, 4, 6, 8, 9].filter((n) => n <= maxPlayers);
-      sel.innerHTML = options.map((n) => `<option value="${n}">${n} Oyuncu</option>`).join("");
-      sel.value = String(options.includes(4) ? 4 : options[options.length - 1] || 2);
-    }
-
-    function syncFlowFields() {
-      const meta = GAME_META[selectedGame];
-      if (!meta) return;
-      const isPoker = meta.kind === "poker";
-      const modeSel = document.getElementById("flowMode");
-      const modeWrap = document.getElementById("modeFieldWrap");
-      const quickSoloBtn = document.getElementById("btnQuickSolo");
-
-      if (isPoker || !meta.allowSolo) {
-        modeWrap.classList.add("hidden");
-        modeSel.value = "multi";
-        quickSoloBtn.classList.add("hidden");
-      } else {
-        modeWrap.classList.remove("hidden");
-        quickSoloBtn.classList.remove("hidden");
-      }
-
-      const isSolo = !isPoker && meta.allowSolo && modeSel.value === "solo";
-      document.getElementById("playerCountWrap").classList.toggle("hidden", isSolo);
-      document.getElementById("inviteFieldWrap").classList.toggle("hidden", isSolo);
-      document.getElementById("pokerFields").classList.toggle("hidden", !isPoker);
-      document.getElementById("btnSubmitFlow").textContent = isSolo ? "Solo Hemen Başlat" : "Oyunu Başlat";
-    }
-
-    function openGameFlow(gameKey) {
-      const meta = GAME_META[gameKey];
-      if (!meta) return;
-      if (meta.soloOnly) return launchGameDirect(gameKey);
-
-      selectedGame = gameKey;
-      document.querySelectorAll(".game-tile").forEach((t) => t.classList.toggle("selected", t.dataset.game === gameKey));
-      document.getElementById("setupDrawer").classList.remove("hidden");
-      document.getElementById("setupDrawerTitle").textContent = `${meta.title} — Başlat`;
-      setToast("pokerMsg", "", false);
-
-      syncPlayerCountOptions(meta.maxPlayers);
-      if (meta.kind === "poker") {
-        document.getElementById("gameVariant").value = gameKey;
-        document.getElementById("flowMode").value = "multi";
-        loadPokerData();
-      } else {
-        document.getElementById("flowMode").value = meta.allowSolo ? "solo" : "multi";
-        loadGamesLists();
-      }
-      syncFlowFields();
-    }
-
-    async function startSelectedSolo() {
-      if (!selectedGame || !GAME_META[selectedGame]?.allowSolo) return;
-      const { res, data } = await apiRequest("/api/games/create", {
-        method: "POST",
-        body: JSON.stringify({
-          email: currentUser.email,
-          gameType: selectedGame,
-          mode: "solo",
-          title: GAME_META[selectedGame].title,
-        }),
-      });
-      if (!res.ok || data.ok === false) { setToast("pokerMsg", data.message || "Başlatılamadı.", false); return; }
-      if (data.room?.id) openGameRoom(data.room.id);
-    }
-
-    function closeGameSetup() {
-      selectedGame = null;
-      document.querySelectorAll(".game-tile").forEach((t) => t.classList.remove("selected"));
-      document.getElementById("setupDrawer").classList.add("hidden");
-    }
-
-    function escapeHtml(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-    function escapeAttr(v) { return String(v ?? "").replace(/"/g, "&quot;"); }
-    function setToast(id, msg, ok = false) {
-      const el = document.getElementById(id);
-      if (!el) return;
+    function setStatus(msg, isError = false) {
+      const el = document.getElementById("lobbyStatus");
       el.textContent = msg || "";
-      el.className = `toast ${msg ? (ok ? "ok" : "err") : ""}`;
-    }
-    function switchLobbyTab(tabName) {
-      document.querySelectorAll(".nav-tab").forEach((btn) => btn.classList.toggle("active", btn.dataset.tab === tabName));
-      ["poker", "friends", "groups", "profile"].forEach((name) => {
-        document.getElementById(`panel-${name}`)?.classList.toggle("hidden", name !== tabName);
-      });
+      el.style.color = isError ? "#fca5a5" : "#93c5fd";
     }
 
-    async function apiRequest(path, options = {}) {
-      const res = await fetch(path, Object.assign({}, options, {
-        headers: Object.assign({ "Content-Type": "application/json", "x-lang": currentLang }, options.headers || {}),
-      }));
-      const data = await res.json().catch(() => ({}));
-      return { res, data };
+    function getAuthHeaders() {
+      const token = localStorage.getItem("token");
+      return token ? { Authorization: `Bearer ${token}` } : {};
     }
 
-    function renderUserHeader(user) {
-      document.getElementById("headerUserLabel").textContent = user.nickname ? `${user.nickname} (${user.email})` : user.email;
-      document.getElementById("profileEmail").value = user.email || "";
-      document.getElementById("profileNickname").value = user.nickname || "";
-      document.getElementById("profileAvatarUrl").value = user.avatar || user.avatar_url || "";
-      const av = document.getElementById("headerAvatar");
-      const src = user.avatar || user.avatar_url || "";
-      av.innerHTML = src ? `<img src="${escapeAttr(src)}" alt="avatar" />` : (user.nickname || user.email || "?").slice(0, 1).toUpperCase();
-    }
-
-    async function loadProfile() {
-      const { res, data } = await apiRequest(`/api/profile?email=${encodeURIComponent(currentUser.email)}`);
-      if (res.ok && data.user) {
-        const merged = Object.assign({}, currentUser, data.user);
-        sessionStorage.setItem("projem_user", JSON.stringify(merged));
-        localStorage.setItem("salomanje_user", JSON.stringify(merged));
-        renderUserHeader(merged);
-      }
-    }
-
-    async function loadPokerData() {
-      const { res, data } = await apiRequest(`/api/poker?email=${encodeURIComponent(currentUser.email)}`);
-      const invEl = document.getElementById("invitesList");
-      const tblEl = document.getElementById("activeTablesList");
-      if (!res.ok) { invEl.textContent = "Bekleyen davet yok."; tblEl.textContent = "Aktif oyun bulunmuyor."; return; }
-      const invites = data.invites || [];
-      const tables = data.tables || [];
-      invEl.innerHTML = invites.length ? invites.map((i) => `<div class="list-item"><div><strong>${escapeHtml(i.table_name || i.name)}</strong></div><button type="button" class="btn btn-success" onclick="joinPokerTable('${escapeAttr(i.table_id || i.id)}')">Katıl</button></div>`).join("") : `<div class="muted">Bekleyen davet yok.</div>`;
-      tblEl.innerHTML = tables.length ? tables.map((t) => `<div class="list-item"><div><strong>${escapeHtml(t.name || t.title)}</strong><div class="muted">${escapeHtml(t.variant)} · El #${escapeHtml(t.hand_number || 0)}</div></div><button type="button" class="btn btn-primary" onclick="joinPokerTable('${escapeAttr(t.id)}')">Aç</button></div>`).join("") : `<div class="muted">Aktif oyun bulunmuyor.</div>`;
-    }
-
-    async function loadGamesLists() {
-      const { res, data } = await apiRequest(`/api/games/overview?email=${encodeURIComponent(currentUser.email)}`);
-      const invEl = document.getElementById("invitesList");
-      const tblEl = document.getElementById("activeTablesList");
-      if (!res.ok) { invEl.textContent = "Bekleyen davet yok."; tblEl.textContent = "Aktif oyun bulunmuyor."; return; }
-      const invites = (data.invites || []).filter((i) => i.game_type === selectedGame);
-      const rooms = (data.rooms || []).filter((r) => r.game_type === selectedGame);
-      invEl.innerHTML = invites.length ? invites.map((i) => `<div class="list-item"><div><strong>${escapeHtml(i.title)}</strong></div><button type="button" class="btn btn-success" onclick="openGameRoom(${Number(i.room_id)})">Katıl</button></div>`).join("") : `<div class="muted">Bekleyen davet yok.</div>`;
-      tblEl.innerHTML = rooms.length ? rooms.map((r) => `<div class="list-item"><div><strong>${escapeHtml(r.title)}</strong><div class="muted">${escapeHtml(r.mode)} · ${escapeHtml(r.status)}</div></div><button type="button" class="btn btn-primary" onclick="openGameRoom(${Number(r.id)})">Aç</button></div>`).join("") : `<div class="muted">Aktif oyun bulunmuyor.</div>`;
-    }
-
-    async function submitGameFlow(e) {
-      e.preventDefault();
-      const meta = GAME_META[selectedGame];
-      if (!meta) return;
-      const mode = document.getElementById("flowMode").value;
-      const maxPlayers = Number(document.getElementById("playerCount").value) || meta.maxPlayers;
-      const invites = document.getElementById("inviteTargets").value.split(",").map((s) => s.trim()).filter(Boolean);
-
-      if (meta.kind === "extra") {
-        const { res, data } = await apiRequest("/api/games/create", {
-          method: "POST",
-          body: JSON.stringify({
-            email: currentUser.email,
-            gameType: selectedGame,
-            mode: meta.allowSolo ? mode : "multi",
-            maxPlayers,
-            title: meta.title,
-            inviteIdentifiers: invites.join(","),
-          }),
+    async function loadMe() {
+      try {
+        const res = await fetch("/api/auth/me", {
+          headers: getAuthHeaders(),
+          credentials: "include",
         });
-        if (!res.ok || data.ok === false) { setToast("pokerMsg", data.message || "İşlem başarısız.", false); return; }
-        if (data.room?.id) openGameRoom(data.room.id);
-        return;
+        if (!res.ok) return;
+        const data = await res.json();
+        const user = data.user || data;
+        document.getElementById("usernameLabel").textContent = user.username || "Oyuncu";
+        const chips = Number(user.chips ?? user.balance ?? 0);
+        document.getElementById("balanceLabel").textContent = `${chips.toLocaleString("tr-TR")} çip`;
+        document.getElementById("profileContent").textContent =
+          `Kullanıcı: ${user.username || "-"} | Bakiye: ${chips.toLocaleString("tr-TR")} çip`;
+      } catch (_) {}
+    }
+
+    async function loadTables() {
+      const tbody = document.getElementById("tablesBody");
+      try {
+        const res = await fetch("/api/poker/tables", {
+          headers: getAuthHeaders(),
+          credentials: "include",
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const tables = Array.isArray(data.tables) ? data.tables : Array.isArray(data) ? data : [];
+
+        const filtered = tables.filter((t) =>
+          ["texas", "zpoker"].includes(String(t.variant || "").toLowerCase())
+        );
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" class="muted">Aktif Texas Hold\'em veya zPoker masası yok.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filtered.map((t) => {
+          const variant = String(t.variant || "texas").toLowerCase();
+          const targetPage = GAME_ROUTES[variant] || "/texas.html";
+          const seatsText = `${t.playerCount ?? t.players_count ?? 0}/${t.maxSeats ?? t.max_seats ?? 6}`;
+          return `
+            <tr>
+              <td>#${t.id}</td>
+              <td>${variant === "zpoker" ? "zPoker" : "Texas Hold'em"}</td>
+              <td>${Number(t.buyIn ?? t.buy_in ?? 0).toLocaleString("tr-TR")}</td>
+              <td>${seatsText}</td>
+              <td>
+                <button type="button" onclick="window.location.href='${targetPage}?tableId=${encodeURIComponent(t.id)}'">
+                  Masaya Gir
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted">Masalar alınamadı.</td></tr>';
+        setStatus(`Masa listesi hatası: ${err.message}`, true);
       }
-
-      const variant = document.getElementById("gameVariant").value;
-      const starting_chips = Number(document.getElementById("startingChips").value) || 1000;
-      const excluded_ranks = Array.from(document.querySelectorAll('input[name="excludeRank"]:checked')).map((el) => Number(el.value));
-      const { res, data } = await apiRequest("/api/poker/tables", {
-        method: "POST",
-        body: JSON.stringify({
-          email: currentUser.email,
-          name: meta.title,
-          variant,
-          max_seats: maxPlayers,
-          starting_chips,
-          excluded_ranks,
-          invites,
-          lang: currentLang,
-        }),
-      });
-      if (!res.ok || data.ok === false) { setToast("pokerMsg", data.message || "İşlem başarısız.", false); return; }
-      const createdId = data.id || data.table?.id;
-      if (createdId) joinPokerTable(createdId);
     }
 
-    function joinPokerTable(tableId) { if (tableId) window.location.href = `/table.html?tableId=${encodeURIComponent(tableId)}`; }
-    function openGameRoom(roomId) { if (roomId) window.location.href = `/games.html?roomId=${encodeURIComponent(roomId)}&email=${encodeURIComponent(currentUser.email)}`; }
-
-    async function saveProfile(e) {
+    document.getElementById("createTableForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const nickname = document.getElementById("profileNickname").value.trim();
-      const avatar = document.getElementById("profileAvatarUrl").value.trim();
-      const { res, data } = await apiRequest("/api/profile", { method: "PUT", body: JSON.stringify({ email: currentUser.email, nickname: nickname || undefined, avatar, lang: currentLang }) });
-      if (!res.ok || data.ok === false) { setToast("profileMsg", data.message || "Hata", false); return; }
-      const merged = Object.assign({}, currentUser, data.user || { nickname, avatar });
-      sessionStorage.setItem("projem_user", JSON.stringify(merged));
-      localStorage.setItem("salomanje_user", JSON.stringify(merged));
-      renderUserHeader(merged);
-      setToast("profileMsg", data.message || "Profil güncellendi.", true);
-    }
+      const variant = document.getElementById("tableVariant").value;
+      const buyIn = Number(document.getElementById("tableBuyIn").value);
+      const maxSeats = Number(document.getElementById("tableMaxSeats").value);
 
-    async function loadFriends() {
-      const { res, data } = await apiRequest(`/api/friends?email=${encodeURIComponent(currentUser.email)}`);
-      if (!res.ok) return;
-      document.getElementById("incomingFriendsList").innerHTML = (data.incoming || []).map((r) => `<div class="list-item"><strong>${escapeHtml(r.sender_display || r.sender_email)}</strong><div class="btn-row"><button class="btn btn-success" onclick="respondFriend(${r.request_id},'accept')">Kabul</button><button class="btn btn-danger" onclick="respondFriend(${r.request_id},'decline')">Reddet</button></div></div>`).join("");
-      document.getElementById("outgoingFriendsList").innerHTML = (data.outgoing || []).length ? (data.outgoing || []).map((r) => `<div class="list-item"><strong>${escapeHtml(r.target_display || r.target_email)}</strong></div>`).join("") : `<div class="muted">Bekleyen giden istek yok.</div>`;
-      document.getElementById("friendsList").innerHTML = (data.friends || []).length ? (data.friends || []).map((f) => `<div class="list-item"><strong>${escapeHtml(f.nickname || f.friend_display || f.email)}</strong></div>`).join("") : `<div class="muted">Henüz arkadaş eklenmemiş.</div>`;
-    }
-    async function respondFriend(requestId, action) { await apiRequest("/api/friends/respond", { method: "POST", body: JSON.stringify({ email: currentUser.email, requestId, action }) }); await loadFriends(); }
-    async function addFriend(e) { e.preventDefault(); const target = document.getElementById("friendQuery").value.trim(); if (!target) return; await apiRequest("/api/friends", { method: "POST", body: JSON.stringify({ email: currentUser.email, target }) }); document.getElementById("friendQuery").value = ""; await loadFriends(); }
+      try {
+        const res = await fetch("/api/poker/tables", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...getAuthHeaders(),
+          },
+          credentials: "include",
+          body: JSON.stringify({ variant, buyIn, maxSeats }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setStatus(data.error || "Masa oluşturulamadı.", true);
+          return;
+        }
+        const tableId = data.table?.id ?? data.id;
+        const page = GAME_ROUTES[variant] || "/texas.html";
+        window.location.href = tableId ? `${page}?tableId=${encodeURIComponent(tableId)}` : page;
+      } catch (err) {
+        setStatus(`Bağlantı hatası: ${err.message}`, true);
+      }
+    });
 
-    async function loadGroups() {
-      const { res, data } = await apiRequest(`/api/groups?email=${encodeURIComponent(currentUser.email)}`);
-      if (!res.ok) return;
-      document.getElementById("groupInvitesList").innerHTML = (data.invites || []).map((i) => `<div class="list-item"><strong>${escapeHtml(i.group_name)}</strong><div class="btn-row"><button class="btn btn-success" onclick="respondGroup(${i.group_id},'accept')">Katıl</button><button class="btn btn-danger" onclick="respondGroup(${i.group_id},'decline')">Reddet</button></div></div>`).join("");
-      document.getElementById("groupsList").innerHTML = (data.groups || []).length ? (data.groups || []).map((g) => `<div class="list-item"><strong>${escapeHtml(g.name || g.group_name)}</strong></div>`).join("") : `<div class="muted">Henüz grup bulunmuyor.</div>`;
-    }
-    async function respondGroup(groupId, action) { await apiRequest("/api/groups/respond", { method: "POST", body: JSON.stringify({ email: currentUser.email, groupId, action }) }); await loadGroups(); }
-    async function createGroup(e) { e.preventDefault(); const name = document.getElementById("groupName").value.trim(); const members = document.getElementById("groupMembers").value.split(",").map((s) => s.trim()).filter(Boolean); await apiRequest("/api/groups", { method: "POST", body: JSON.stringify({ email: currentUser.email, name, members }) }); document.getElementById("groupName").value = ""; document.getElementById("groupMembers").value = ""; await loadGroups(); }
+    document.getElementById("refreshBtn").addEventListener("click", async () => {
+      await Promise.all([loadMe(), loadTables()]);
+      setStatus("Lobi güncellendi.");
+    });
 
-    function logoutLobby() { sessionStorage.removeItem("projem_user"); localStorage.removeItem("salomanje_user"); window.location.href = "/index.html"; }
-    async function refreshAllLobbyData() {
-      renderUserHeader(currentUser);
-      await Promise.all([loadProfile(), loadFriends(), loadGroups()]);
-      if (selectedGame && GAME_META[selectedGame]?.kind === "poker") await loadPokerData();
-      else if (selectedGame) await loadGamesLists();
-    }
-    if (currentUser) { applyLobbyLang(); refreshAllLobbyData(); }
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      localStorage.removeItem("token");
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
+      window.location.href = "/index.html";
+    });
+
+    loadMe();
+    loadTables();
   </script>
 </body>
 </html>
