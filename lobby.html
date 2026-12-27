@@ -249,6 +249,26 @@
     .hidden { display: none; }
     .muted { color: var(--muted); }
     .status-msg { margin-top: 10px; font-size: 0.88rem; color: #93c5fd; }
+    .hidden { display: none !important; }
+    .config-frame {
+      margin: 18px 0;
+      padding: 18px 20px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(15, 25, 48, 0.95);
+    }
+    .config-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .config-frame .field { margin-bottom: 12px; }
+    .config-frame .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .config-frame .check-group { display: flex; flex-wrap: wrap; gap: 14px; }
+    .config-actions { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+    .cfg-msg { font-size: 0.9rem; color: #fbbf24; }
   </style>
 </head>
 <body>
@@ -330,10 +350,61 @@
     <section id="sectionProfile" class="panel hidden">
       <h2 id="profileTitle">Profil</h2>
       <div id="profileContent" class="muted">Yükleniyor...</div>
-    </section>
-  </main>
+    <section id="gameConfigFrame" class="config-frame hidden" aria-live="polite">
+      <div class="config-header">
+        <h3 id="configTitle">Texas Hold'em — Masa Ayarları</h3>
+        <button type="button" onclick="closeGameConfig()">Kapat</button>
+      </div>
 
-  <script>
+    <form id="gameConfigForm" onsubmit="submitGameConfig(event)">
+      <div class="field">
+        <label for="cfgTitle">Masa Adı</label>
+        <input id="cfgTitle" type="text" maxlength="60" value="Texas Hold'em Masası" required />
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="cfgSeats">Oyuncu Sayısı</label>
+          <select id="cfgSeats">
+            <option value="2" selected>2 Oyuncu</option>
+            <option value="3">3 Oyuncu</option>
+            <option value="4">4 Oyuncu</option>
+            <option value="5">5 Oyuncu</option>
+            <option value="6">6 Oyuncu</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="cfgChips">Başlangıç Çipi</label>
+          <input id="cfgChips" type="number" min="100" step="50" value="1000" required />
+        </div>
+      </div>
+
+    <div class="field">
+      <label for="cfgInvites">Davet Edilecekler (Virgülle)</label>
+      <input id="cfgInvites" type="text" placeholder="nickname1, mail@ornek.com" />
+    </div>
+
+    <div class="field">
+      <label>Çıkarılacak Kartlar</label>
+      <div class="check-group">
+        <label><input type="checkbox" name="cfgExcludeRank" value="2" /> 2</label>
+        <label><input type="checkbox" name="cfgExcludeRank" value="3" /> 3</label>
+        <label><input type="checkbox" name="cfgExcludeRank" value="4" /> 4</label>
+        <label><input type="checkbox" name="cfgExcludeRank" value="5" /> 5</label>
+      </div>
+    </div>
+
+    <div class="config-actions">
+      <button type="submit" id="btnOpenGame">Oyunu Aç</button>
+      <span id="cfgMsg" class="cfg-msg"></span>
+    </div>
+  </form>
+</section>
+
+</main>
+
+<script>
     /* ---------- i18n (lobby) ---------- */
     const LOBBY_I18N = {
       tr: {
@@ -709,6 +780,94 @@
       "closed",
     ]);
 
+    let selectedGameVariant = "texas";
+
+    function openGame(gameKey) {
+      openGameConfig(gameKey);
+    }
+
+    function openGameConfig(variant) {
+      selectedGameVariant = variant === "zpoker" ? "zpoker" : "texas";
+      const frame = document.getElementById("gameConfigFrame");
+      const titleEl = document.getElementById("configTitle");
+      const nameInput = document.getElementById("cfgTitle");
+      const msgEl = document.getElementById("cfgMsg");
+
+      titleEl.textContent =
+        selectedGameVariant === "zpoker"
+          ? "zPoker — Masa Ayarları"
+          : "Texas Hold'em — Masa Ayarları";
+      nameInput.value =
+        selectedGameVariant === "zpoker" ? "zPoker Masası" : "Texas Hold'em Masası";
+      msgEl.textContent = "";
+      frame.classList.remove("hidden");
+      frame.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function closeGameConfig() {
+      document.getElementById("gameConfigFrame").classList.add("hidden");
+    }
+
+    async function submitGameConfig(event) {
+      event.preventDefault();
+      const btn = document.getElementById("btnOpenGame");
+      const msgEl = document.getElementById("cfgMsg");
+
+      const title = document.getElementById("cfgTitle").value.trim() || "Texas Hold'em Masası";
+      const maxSeats = Number(document.getElementById("cfgSeats").value) || 2;
+      const startingChips = Number(document.getElementById("cfgChips").value) || 1000;
+      const invites = document
+        .getElementById("cfgInvites")
+        .value.split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const excludedRanks = Array.from(
+        document.querySelectorAll('input[name="cfgExcludeRank"]:checked')
+      ).map((el) => Number(el.value));
+
+      btn.disabled = true;
+      msgEl.textContent = "Masa açılıyor...";
+
+      try {
+        const token = localStorage.getItem("token");
+        const headers = { "Content-Type": "application/json" };
+        if (token) headers.Authorization = `Bearer ${token}`;
+
+          const res = await fetch("/api/poker/tables", {
+          method: "POST",
+          credentials: "include",
+          headers,
+          body: JSON.stringify({
+            title,
+            variant: selectedGameVariant,
+            game_type: selectedGameVariant,
+            max_seats: maxSeats,
+            starting_chips: startingChips,
+            invites,
+            excluded_ranks: excludedRanks,
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        const tableId = data.id ?? data.table?.id;
+
+        if (!res.ok || data.ok === false || !tableId) {
+          msgEl.textContent = data.message || data.error || `Masa açılamadı (HTTP ${res.status}).`;
+          btn.disabled = false;
+          return;
+        }
+
+        const url = new URL("/table.html", window.location.origin);
+        url.searchParams.set("tableId", String(tableId));
+        url.searchParams.set("variant", selectedGameVariant);
+        window.location.href = url.pathname + url.search;
+      } catch {
+        msgEl.textContent = "Ağ hatası oluştu.";
+        btn.disabled = false;
+      }
+    }
+
+    
     let lastTables = [];
     let currentUserId = null;
 
