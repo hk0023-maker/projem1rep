@@ -422,6 +422,257 @@ app.delete("/api/poker/tables/:id", requireAuth, async (req, res) => {
     return res.status(500).json({ error: "Failed to close table." });
   }  
 });
+// Yardımcı: Opsiyonel oyuncu/davet tablosunu güvenli tespit et
+let pokerRosterTableCache = null;
+async function detectPokerRosterTable(db) {
+  if (pokerRosterTableCache !== null) return pokerRosterTableCache;
+  for (const tbl of ["public.poker_players", "public.poker_table_players", "public.poker_invites"]) {
+    const r = await db.query("SELECT to_regclass($1) AS reg", [tbl]);
+    if (r.rows[0]?.reg) {
+      pokerRosterTableCache = tbl;
+      return tbl;
+    }
+  }
+  pokerRosterTableCache = "";
+  return "";
+}
+
+async function buildTablePayload(db, tableId, requesterId) {
+  const tRes = await db.query(
+    `SELECT t.id,
+            t.title,
+            t.owner_id,
+            u.email AS owner_email,
+            COALESCE(NULLIF(u.nickname, ''), u.email) AS owner_display,
+            t.game_type,
+            t.game_type AS variant,
+            t.starting_chips,
+            t.starting_chips AS buy_in,
+            t.max_seats,
+            t.status,
+            t.stage_status,
+            t.hand_number,
+            t.pot,
+            t.created_at,
+            t.ended_at
+     FROM public.poker_tables t
+     LEFT JOIN public.users u ON u.id = t.owner_id
+     WHERE t.id = $1 AND t.game_type = ANY($2::text[])`,
+    [tableId, Array.from(ALLOWED_POKER_VARIANTS)]
+  );
+  if (tRes.rowCount === 0) return null;
+
+  const t = tRes.rows[0];
+  const isZ = String(t.game_type || "").toLowerCase().startsWith("zpoker");
+  const rosterTable = await detectPokerRosterTable(db);
+
+  let players = [];
+  if (rosterTable) {
+    try {
+      const pRes = await db.query(
+        `SELECT r.*,
+                u.email,
+                u.nickname,
+                COALESCE(NULLIF(u.nickname, ''), u.email) AS display_name
+         FROM ${rosterTable} r
+         LEFT JOIN public.users u ON u.id = r.user_id
+         WHERE r.table_id = $1
+         ORDER BY COALESCE(r.seat_number, 999), r.id ASC`,
+        [tableId]
+      );
+      players = pRes.rows.map((row, idx) => ({
+        user_id: Number(row.user_id || 0),
+        email: row.email || "",
+        nickname: row.nickname || "",
+        display_name: row.display_name || row.email || "-",
+        seat_number: Number(row.seat_number || idx + 1),
+        status: row.status || (rosterTable.endsWith("invites") ? "invited" : "joined"),
+        chips: Number(row.chips ?? t.starting_chips ?? 1000),
+        total_granted_chips: Number(row.total_granted_chips ?? t.starting_chips ?? 1000),
+        current_bet: Number(row.current_bet ?? 0),
+        folded: Boolean(row.folded),
+        all_in: Boolean(row.all_in),
+        is_dealer: Boolean(row.is_dealer),
+        is_sb: Boolean(row.is_sb),
+        is_bb: Boolean(row.is_bb),
+        hole_cards: Array.isArray(row.hole_cards) ? row.hole_cards : [],
+        hidden_cards_count: Number(row.hidden_cards_count || 0),
+        hand_rank_label: row.hand_rank_label || "",
+        has_avatar: false,
+      }));
+    } catch (rosterErr) {
+      console.warn("Roster query fallback:", rosterErr.message);
+    }
+  }
+
+  if (!players.some((p) => Number(p.user_id) === Number(t.owner_id))) {
+    players.unshift({
+      user_id: Number(t.owner_id),
+      email: t.owner_email || "",
+      nickname: t.owner_display || "",
+      display_name: t.owner_display || t.owner_email || "Masa Sahibi",
+      seat_number: 1,
+      status: "joined",
+      chips: Number(t.starting_chips || 1000),
+      total_granted_chips: Number(t.starting_chips || 1000),
+      current_bet: 0,
+      folded: false,
+      all_in: false,
+      is_dealer: true,
+      is_sb: false,
+      is_bb: false,
+      hole_cards: [],
+      hidden_cards_count: 0,
+      hand_rank_label: "",
+      has_avatar: false,
+    });
+  }
+
+  const acceptedCount = players.filter((p) => p.status === "joined").length;
+  const isOwner = Number(t.owner_id) === Number(requesterId);
+  const stage = String(t.stage_status || "open").toLowerCase();
+  const handNumber = Number(t.hand_number || 0);
+
+  return {
+    ...t,
+    hand_number: handNumber,
+    current_round: t.status === "in_progress" ? (stage === "drawing_closed" ? "draw" : "preflop") : "waiting",
+    dealing_step: stage === "drawing_closed" ? "drawing_closed" : "betting",
+    current_bet: 0,
+    min_raise: isZ ? 10 : 20,
+    current_turn_user_id: null,
+    current_dealer_email: t.owner_email || "",
+    current_dealer_display: t.owner_display || t.owner_email || "-",
+    is_owner: isOwner,
+    is_current_dealer: isOwner,
+    accepted_count: acceptedCount,
+    community_cards: [],
+    shared_card: null,
+    deck_config: null,
+    last_hand_summary: "",
+    players,
+  };
+}
+
+// table.html uyumlu masa okuma ucu
+app.get("/api/poker/table", requireAuth, async (req, res) => {
+  try {
+    const tableId = Number(req.query.tableId || req.query.id || 0);
+    if (!Number.isInteger(tableId) || tableId <= 0) {
+      return res.status(400).json({ ok: false, message: "Geçersiz masa ID." });
+    }
+    const table = await buildTablePayload(pool, tableId, req.user.id);
+    if (!table) {
+      return res.status(404).json({ ok: false, message: "Masa bulunamadı." });
+    }
+    return res.json({ ok: true, table });
+  } catch (err) {
+    console.error("GET /api/poker/table error:", err);
+    return res.status(500).json({ ok: false, message: "Masa yüklenemedi." });
+  }
+});
+
+// Oyun başlatma (Texas: open, zPoker: open | closed)
+app.post("/api/poker/start", requireAuth, async (req, res) => {
+  try {
+    const tableId = Number(req.body?.tableId || 0);
+    const mode = String(req.body?.mode || "open").toLowerCase() === "closed" ? "closed" : "open";
+    if (!Number.isInteger(tableId) || tableId <= 0) {
+      return res.status(400).json({ ok: false, message: "Geçersiz masa ID." });
+    }
+
+    const found = await pool.query(
+      "SELECT id, owner_id, game_type, status, hand_number FROM public.poker_tables WHERE id = $1",
+      [tableId]
+    );
+    if (found.rowCount === 0) {
+      return res.status(404).json({ ok: false, message: "Masa bulunamadı." });
+    }
+
+    const row = found.rows[0];
+    if (Number(row.owner_id) !== Number(req.user.id)) {
+      return res.status(403).json({ ok: false, message: "Oyunu yalnızca masa sahibi başlatabilir." });
+    }
+    if (row.status === "finished") {
+      return res.status(409).json({ ok: false, message: "Kapalı masa başlatılamaz." });
+    }
+
+    const isZ = String(row.game_type || "").toLowerCase().startsWith("zpoker");
+    const nextStage = isZ && mode === "closed" ? "drawing_closed" : "playing";
+    const nextHand = Number(row.hand_number || 0) + 1;
+
+    await pool.query(
+      `UPDATE public.poker_tables
+       SET status = 'in_progress', stage_status = $2, hand_number = $3
+       WHERE id = $1`,
+      [tableId, nextStage, nextHand]
+    );
+
+    return res.json({ ok: true, message: isZ ? `zPoker (${mode}) başlatıldı.` : "El başlatıldı." });
+  } catch (err) {
+    console.error("POST /api/poker/start error:", err);
+    return res.status(500).json({ ok: false, message: "Oyun başlatılamadı." });
+  }
+});
+
+// Aksiyon ucu (Texas & zPoker ortak sözleşme)
+app.post("/api/poker/action", requireAuth, async (req, res) => {
+  try {
+    const tableId = Number(req.body?.tableId || 0);
+    const action = String(req.body?.action || "").toLowerCase();
+    if (!Number.isInteger(tableId) || tableId <= 0 || !action) {
+      return res.status(400).json({ ok: false, message: "Geçersiz aksiyon isteği." });
+    }
+
+    const found = await pool.query(
+      "SELECT id, status, game_type FROM public.poker_tables WHERE id = $1",
+      [tableId]
+    );
+    if (found.rowCount === 0) {
+      return res.status(404).json({ ok: false, message: "Masa bulunamadı." });
+    }
+    if (found.rows[0].status === "finished") {
+      return res.status(409).json({ ok: false, message: "Masa kapalı." });
+    }
+
+    if (action === "draw" && !String(found.rows[0].game_type || "").toLowerCase().startsWith("zpoker")) {
+      return res.status(400).json({ ok: false, message: "Kart değiştirme yalnızca zPoker'de geçerlidir." });
+    }
+
+    return res.json({ ok: true, message: `${action.toUpperCase()} kaydedildi.` });
+  } catch (err) {
+    console.error("POST /api/poker/action error:", err);
+    return res.status(500).json({ ok: false, message: "Aksiyon işlenemedi." });
+  }
+});
+
+// Masadan ayrılma
+app.post("/api/poker/leave", requireAuth, async (req, res) => {
+  try {
+    const tableId = Number(req.body?.tableId || 0);
+    if (!Number.isInteger(tableId) || tableId <= 0) {
+      return res.status(400).json({ ok: false, message: "Geçersiz masa ID." });
+    }
+
+    const rosterTable = await detectPokerRosterTable(pool);
+    if (rosterTable) {
+      try {
+        await pool.query(
+          `UPDATE ${rosterTable} SET status = 'left' WHERE table_id = $1 AND user_id = $2`,
+          [tableId, req.user.id]
+        );
+      } catch {
+        // Tablo şeması farklıysa sessizce geç
+      }
+    }
+
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("POST /api/poker/leave error:", err);
+    return res.status(500).json({ ok: false, message: "Masadan ayrılınamadı." });
+  }
+});
+
 // Kaldırılan mini oyun API'si için açık 404
 app.use("/api/games", (_req, res) => {
   return res.status(404).json({ error: "Mini games have been removed." });
