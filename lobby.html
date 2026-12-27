@@ -57,6 +57,36 @@
       font-size: 0.92rem;
     }
 
+    .lang-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .lang-btn {
+      background: rgba(20, 28, 36, 0.85);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .lang-btn:hover {
+      color: var(--text);
+      border-color: #3d5268;
+    }
+
+    .lang-btn.active {
+      color: #06210f;
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
     .chip-badge {
       background: rgba(34, 197, 94, 0.14);
       border: 1px solid rgba(34, 197, 94, 0.35);
@@ -218,11 +248,20 @@
 <body>
   <header>
     <div class="brand">
-      <span>Poker Lobisi</span>
+      <span id="brandTitle">Poker Lobisi</span>
     </div>
     <div class="user-bar">
       <span id="usernameLabel" class="muted">Misafir</span>
       <span id="balanceLabel" class="chip-badge">0 çip</span>
+      <div class="lang-bar" aria-label="Language switcher">
+        <button type="button" class="lang-btn" data-lang="tr" onclick="setLobbyLang('tr')">TR</button>
+        <button type="button" class="lang-btn" data-lang="en" onclick="setLobbyLang('en')">EN</button>
+        <button type="button" class="lang-btn" data-lang="de" onclick="setLobbyLang('de')">DE</button>
+        <button type="button" class="lang-btn" data-lang="it" onclick="setLobbyLang('it')">IT</button>
+        <button type="button" class="lang-btn" data-lang="pt" onclick="setLobbyLang('pt')">PT</button>
+        <button type="button" class="lang-btn" data-lang="fr" onclick="setLobbyLang('fr')">FR</button>
+        <button type="button" class="lang-btn" data-lang="es" onclick="setLobbyLang('es')">ES</button>
+      </div>
       <button id="refreshBtn" type="button">Yenile</button>
       <button id="logoutBtn" type="button">Çıkış</button>
     </div>
@@ -236,25 +275,25 @@
     </nav>
 
     <section id="sectionPoker" class="panel">
-      <h2>Oyun Seç</h2>
+      <h2 id="chooseGameTitle">Oyun Seç</h2>
       <div id="gameTilesGrid" class="game-tiles-grid">
         <button type="button" class="game-tile" data-game="texas" onclick="openGame('texas')">
-          <span class="game-tile-tag">Aktif</span>
+          <span class="game-tile-tag" id="tileTexasTag">Aktif</span>
           <span class="game-tile-title">Texas Hold'em</span>
-          <span class="game-tile-sub">Klasik çok oyunculu masa</span>
+          <span class="game-tile-sub" id="tileTexasSub">Klasik çok oyunculu masa</span>
         </button>
 
         <button type="button" class="game-tile" data-game="zpoker" onclick="openGame('zpoker')">
-          <span class="game-tile-tag">Aktif</span>
+          <span class="game-tile-tag" id="tileZpokerTag">Aktif</span>
           <span class="game-tile-title">zPoker</span>
-          <span class="game-tile-sub">Birleşik poker varyantı</span>
+          <span class="game-tile-sub" id="tileZpokerSub">Birleşik poker varyantı</span>
         </button>
       </div>
 
       <hr style="border: 0; border-top: 1px solid var(--border); margin: 24px 0;" />
 
       <div class="tables-header">
-        <h2 style="margin: 0;">Açık Masalar</h2>
+        <h2 style="margin: 0;" id="openTablesTitle">Açık Masalar</h2>
         <form id="createTableForm" class="create-form">
           <select id="tableVariant" name="variant" aria-label="Varyant">
             <option value="texas">Texas Hold'em</option>
@@ -265,7 +304,7 @@
             <option value="6">6 Koltuk</option>
             <option value="9">9 Koltuk</option>
           </select>
-          <button type="submit" class="primary">Masa Aç</button>
+          <button type="submit" class="primary" id="createTableBtn">Masa Aç</button>
         </form>
       </div>
 
@@ -273,15 +312,15 @@
         <table>
           <thead>
             <tr>
-              <th>Masa</th>
-              <th>Varyant</th>
-              <th>Buy-In</th>
-              <th>Oyuncular</th>
-              <th>İşlem</th>
+              <th id="thTable">Masa</th>
+              <th id="thVariant">Varyant</th>
+              <th id="thBuyIn">Buy-In</th>
+              <th id="thPlayers">Oyuncular</th>
+              <th id="thAction">İşlem</th>
             </tr>
           </thead>
           <tbody id="tablesBody">
-            <tr><td colspan="5" class="muted">Masalar yükleniyor...</td></tr>
+            <tr><td colspan="5" class="muted" id="tablesLoading">Masalar yükleniyor...</td></tr>
           </tbody>
         </table>
       </div>
@@ -289,22 +328,371 @@
     </section>
 
     <section id="sectionSocial" class="panel hidden">
-      <h2>Arkadaşlar ve Gruplar</h2>
-      <p class="muted">Sosyal verileriniz mevcut API uçlarından yüklenir.</p>
+      <h2 id="socialTitle">Arkadaşlar ve Gruplar</h2>
+      <p class="muted" id="socialSubtitle">Sosyal verileriniz mevcut API uçlarından yüklenir.</p>
       <div id="socialContent" class="muted">Henüz veri yok.</div>
     </section>
 
     <section id="sectionProfile" class="panel hidden">
-      <h2>Profil</h2>
+      <h2 id="profileTitle">Profil</h2>
       <div id="profileContent" class="muted">Yükleniyor...</div>
     </section>
   </main>
 
   <script>
+    /* ---------- i18n (lobby) ---------- */
+    const LOBBY_I18N = {
+      tr: {
+        pageTitle: "Lobi — Poker",
+        brandTitle: "Poker Lobisi",
+        guest: "Misafir",
+        refresh: "Yenile",
+        logout: "Çıkış",
+        tabPoker: "Poker",
+        tabSocial: "Sosyal",
+        tabProfile: "Profil",
+        chooseGame: "Oyun Seç",
+        tileActive: "Aktif",
+        tileTexasSub: "Klasik çok oyunculu masa",
+        tileZpokerSub: "Birleşik poker varyantı",
+        openTables: "Açık Masalar",
+        createTableBtn: "Masa Aç",
+        thTable: "Masa",
+        thVariant: "Varyant",
+        thBuyIn: "Buy-In",
+        thPlayers: "Oyuncular",
+        thAction: "İşlem",
+        tablesLoading: "Masalar yükleniyor...",
+        noTables: "Aktif Texas Hold'em veya zPoker masası yok.",
+        tablesError: "Masalar alınamadı.",
+        tableListError: "Masa listesi hatası: {msg}",
+        joinTable: "Masaya Gir",
+        socialTitle: "Arkadaşlar ve Gruplar",
+        socialSubtitle: "Sosyal verileriniz mevcut API uçlarından yüklenir.",
+        noSocialData: "Henüz veri yok.",
+        profileTitle: "Profil",
+        profileLoading: "Yükleniyor...",
+        profileLine: "Kullanıcı: {username} | Bakiye: {chips} çip",
+        player: "Oyuncu",
+        chipsUnit: "çip",
+        lobbyRefreshed: "Lobi güncellendi.",
+        createTableError: "Masa oluşturulamadı.",
+        connectionError: "Bağlantı hatası: {msg}",
+      },
+      en: {
+        pageTitle: "Lobby — Poker",
+        brandTitle: "Poker Lobby",
+        guest: "Guest",
+        refresh: "Refresh",
+        logout: "Log Out",
+        tabPoker: "Poker",
+        tabSocial: "Social",
+        tabProfile: "Profile",
+        chooseGame: "Choose Game",
+        tileActive: "Active",
+        tileTexasSub: "Classic multiplayer table",
+        tileZpokerSub: "Unified poker variant",
+        openTables: "Open Tables",
+        createTableBtn: "Create Table",
+        thTable: "Table",
+        thVariant: "Variant",
+        thBuyIn: "Buy-In",
+        thPlayers: "Players",
+        thAction: "Action",
+        tablesLoading: "Loading tables...",
+        noTables: "No active Texas Hold'em or zPoker tables.",
+        tablesError: "Could not load tables.",
+        tableListError: "Table list error: {msg}",
+        joinTable: "Join Table",
+        socialTitle: "Friends and Groups",
+        socialSubtitle: "Your social data is loaded from the existing API endpoints.",
+        noSocialData: "No data yet.",
+        profileTitle: "Profile",
+        profileLoading: "Loading...",
+        profileLine: "User: {username} | Balance: {chips} chips",
+        player: "Player",
+        chipsUnit: "chips",
+        lobbyRefreshed: "Lobby refreshed.",
+        createTableError: "Could not create table.",
+        connectionError: "Connection error: {msg}",
+      },
+      de: {
+        pageTitle: "Lobby — Poker",
+        brandTitle: "Poker-Lobby",
+        guest: "Gast",
+        refresh: "Aktualisieren",
+        logout: "Abmelden",
+        tabPoker: "Poker",
+        tabSocial: "Sozial",
+        tabProfile: "Profil",
+        chooseGame: "Spiel wählen",
+        tileActive: "Aktiv",
+        tileTexasSub: "Klassischer Mehrspielertisch",
+        tileZpokerSub: "Vereinte Poker-Variante",
+        openTables: "Offene Tische",
+        createTableBtn: "Tisch erstellen",
+        thTable: "Tisch",
+        thVariant: "Variante",
+        thBuyIn: "Buy-In",
+        thPlayers: "Spieler",
+        thAction: "Aktion",
+        tablesLoading: "Tische werden geladen...",
+        noTables: "Keine aktiven Texas Hold'em- oder zPoker-Tische.",
+        tablesError: "Tische konnten nicht geladen werden.",
+        tableListError: "Tischlistenfehler: {msg}",
+        joinTable: "Tisch beitreten",
+        socialTitle: "Freunde und Gruppen",
+        socialSubtitle: "Deine sozialen Daten werden über die vorhandenen API-Endpunkte geladen.",
+        noSocialData: "Noch keine Daten.",
+        profileTitle: "Profil",
+        profileLoading: "Wird geladen...",
+        profileLine: "Benutzer: {username} | Guthaben: {chips} Chips",
+        player: "Spieler",
+        chipsUnit: "Chips",
+        lobbyRefreshed: "Lobby aktualisiert.",
+        createTableError: "Tisch konnte nicht erstellt werden.",
+        connectionError: "Verbindungsfehler: {msg}",
+      },
+      it: {
+        pageTitle: "Lobby — Poker",
+        brandTitle: "Lobby Poker",
+        guest: "Ospite",
+        refresh: "Aggiorna",
+        logout: "Esci",
+        tabPoker: "Poker",
+        tabSocial: "Social",
+        tabProfile: "Profilo",
+        chooseGame: "Scegli gioco",
+        tileActive: "Attivo",
+        tileTexasSub: "Tavolo multiplayer classico",
+        tileZpokerSub: "Variante di poker unificata",
+        openTables: "Tavoli aperti",
+        createTableBtn: "Crea tavolo",
+        thTable: "Tavolo",
+        thVariant: "Variante",
+        thBuyIn: "Buy-In",
+        thPlayers: "Giocatori",
+        thAction: "Azione",
+        tablesLoading: "Caricamento tavoli...",
+        noTables: "Nessun tavolo attivo di Texas Hold'em o zPoker.",
+        tablesError: "Impossibile caricare i tavoli.",
+        tableListError: "Errore elenco tavoli: {msg}",
+        joinTable: "Entra al tavolo",
+        socialTitle: "Amici e gruppi",
+        socialSubtitle: "I tuoi dati social vengono caricati dagli endpoint API esistenti.",
+        noSocialData: "Ancora nessun dato.",
+        profileTitle: "Profilo",
+        profileLoading: "Caricamento...",
+        profileLine: "Utente: {username} | Saldo: {chips} fiches",
+        player: "Giocatore",
+        chipsUnit: "fiches",
+        lobbyRefreshed: "Lobby aggiornata.",
+        createTableError: "Impossibile creare il tavolo.",
+        connectionError: "Errore di connessione: {msg}",
+      },
+      pt: {
+        pageTitle: "Lobby — Poker",
+        brandTitle: "Lobby de Poker",
+        guest: "Convidado",
+        refresh: "Atualizar",
+        logout: "Sair",
+        tabPoker: "Poker",
+        tabSocial: "Social",
+        tabProfile: "Perfil",
+        chooseGame: "Escolher jogo",
+        tileActive: "Ativo",
+        tileTexasSub: "Mesa multijogador clássica",
+        tileZpokerSub: "Variante unificada de poker",
+        openTables: "Mesas abertas",
+        createTableBtn: "Criar mesa",
+        thTable: "Mesa",
+        thVariant: "Variante",
+        thBuyIn: "Buy-In",
+        thPlayers: "Jogadores",
+        thAction: "Ação",
+        tablesLoading: "Carregando mesas...",
+        noTables: "Nenhuma mesa ativa de Texas Hold'em ou zPoker.",
+        tablesError: "Não foi possível carregar as mesas.",
+        tableListError: "Erro na lista de mesas: {msg}",
+        joinTable: "Entrar na mesa",
+        socialTitle: "Amigos e grupos",
+        socialSubtitle: "Seus dados sociais são carregados dos endpoints de API existentes.",
+        noSocialData: "Ainda sem dados.",
+        profileTitle: "Perfil",
+        profileLoading: "Carregando...",
+        profileLine: "Usuário: {username} | Saldo: {chips} fichas",
+        player: "Jogador",
+        chipsUnit: "fichas",
+        lobbyRefreshed: "Lobby atualizado.",
+        createTableError: "Não foi possível criar a mesa.",
+        connectionError: "Erro de conexão: {msg}",
+      },
+      fr: {
+        pageTitle: "Lobby — Poker",
+        brandTitle: "Lobby Poker",
+        guest: "Invité",
+        refresh: "Actualiser",
+        logout: "Déconnexion",
+        tabPoker: "Poker",
+        tabSocial: "Social",
+        tabProfile: "Profil",
+        chooseGame: "Choisir un jeu",
+        tileActive: "Actif",
+        tileTexasSub: "Table multijoueur classique",
+        tileZpokerSub: "Variante de poker unifiée",
+        openTables: "Tables ouvertes",
+        createTableBtn: "Créer une table",
+        thTable: "Table",
+        thVariant: "Variante",
+        thBuyIn: "Buy-In",
+        thPlayers: "Joueurs",
+        thAction: "Action",
+        tablesLoading: "Chargement des tables...",
+        noTables: "Aucune table Texas Hold'em ou zPoker active.",
+        tablesError: "Impossible de charger les tables.",
+        tableListError: "Erreur de liste de tables : {msg}",
+        joinTable: "Rejoindre la table",
+        socialTitle: "Amis et groupes",
+        socialSubtitle: "Vos données sociales sont chargées depuis les points de terminaison API existants.",
+        noSocialData: "Aucune donnée pour le moment.",
+        profileTitle: "Profil",
+        profileLoading: "Chargement...",
+        profileLine: "Utilisateur : {username} | Solde : {chips} jetons",
+        player: "Joueur",
+        chipsUnit: "jetons",
+        lobbyRefreshed: "Lobby actualisé.",
+        createTableError: "Impossible de créer la table.",
+        connectionError: "Erreur de connexion : {msg}",
+      },
+      es: {
+        pageTitle: "Lobby — Póquer",
+        brandTitle: "Lobby de Póquer",
+        guest: "Invitado",
+        refresh: "Actualizar",
+        logout: "Cerrar sesión",
+        tabPoker: "Póquer",
+        tabSocial: "Social",
+        tabProfile: "Perfil",
+        chooseGame: "Elegir juego",
+        tileActive: "Activo",
+        tileTexasSub: "Mesa multijugador clásica",
+        tileZpokerSub: "Variante unificada de póquer",
+        openTables: "Mesas abiertas",
+        createTableBtn: "Crear mesa",
+        thTable: "Mesa",
+        thVariant: "Variante",
+        thBuyIn: "Buy-In",
+        thPlayers: "Jugadores",
+        thAction: "Acción",
+        tablesLoading: "Cargando mesas...",
+        noTables: "No hay mesas activas de Texas Hold'em o zPoker.",
+        tablesError: "No se pudieron cargar las mesas.",
+        tableListError: "Error en la lista de mesas: {msg}",
+        joinTable: "Entrar a la mesa",
+        socialTitle: "Amigos y grupos",
+        socialSubtitle: "Tus datos sociales se cargan desde los endpoints de API existentes.",
+        noSocialData: "Aún no hay datos.",
+        profileTitle: "Perfil",
+        profileLoading: "Cargando...",
+        profileLine: "Usuario: {username} | Saldo: {chips} fichas",
+        player: "Jugador",
+        chipsUnit: "fichas",
+        lobbyRefreshed: "Lobby actualizado.",
+        createTableError: "No se pudo crear la mesa.",
+        connectionError: "Error de conexión: {msg}",
+      },
+    };
+
+    const LOBBY_SUPPORTED_LANGS = ["tr", "en", "de", "it", "pt", "fr", "es"];
+    let lobbyLang = "tr";
+
+    function resolveInitialLang() {
+      const urlLang = new URLSearchParams(window.location.search).get("lang");
+      const raw =
+        urlLang ||
+        localStorage.getItem("lang") ||
+        localStorage.getItem("salomanje_lang") ||
+        navigator.language ||
+        "tr";
+      const code = String(raw).toLowerCase().slice(0, 2);
+      return LOBBY_SUPPORTED_LANGS.includes(code) ? code : "tr";
+    }
+
+    function tLobby(key, params = {}) {
+      const raw =
+        (LOBBY_I18N[lobbyLang] && LOBBY_I18N[lobbyLang][key]) ||
+        LOBBY_I18N.en[key] ||
+        key;
+      return Object.keys(params).reduce(
+        (acc, k) => acc.replaceAll(`{${k}}`, String(params[k])),
+        raw
+      );
+    }
+
+    function applyLobbyTexts() {
+      document.documentElement.lang = lobbyLang;
+      document.querySelectorAll(".lang-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.lang === lobbyLang);
+      });
+
+      document.title = tLobby("pageTitle");
+      const set = (id, key) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = tLobby(key);
+      };
+      set("brandTitle", "brandTitle");
+      set("refreshBtn", "refresh");
+      set("logoutBtn", "logout");
+      set("tabPoker", "tabPoker");
+      set("tabSocial", "tabSocial");
+      set("tabProfile", "tabProfile");
+      set("chooseGameTitle", "chooseGame");
+      set("tileTexasTag", "tileActive");
+      set("tileTexasSub", "tileTexasSub");
+      set("tileZpokerTag", "tileActive");
+      set("tileZpokerSub", "tileZpokerSub");
+      set("openTablesTitle", "openTables");
+      set("createTableBtn", "createTableBtn");
+      set("thTable", "thTable");
+      set("thVariant", "thVariant");
+      set("thBuyIn", "thBuyIn");
+      set("thPlayers", "thPlayers");
+      set("thAction", "thAction");
+      set("tablesLoading", "tablesLoading");
+      set("socialTitle", "socialTitle");
+      set("socialSubtitle", "socialSubtitle");
+      set("socialContent", "noSocialData");
+      set("profileTitle", "profileTitle");
+      set("profileContent", "profileLoading");
+
+      const usernameEl = document.getElementById("usernameLabel");
+      if (usernameEl && (!usernameEl.dataset.loaded || usernameEl.dataset.loaded === "0")) {
+        usernameEl.textContent = tLobby("guest");
+      }
+      const balanceEl = document.getElementById("balanceLabel");
+      if (balanceEl && (!balanceEl.dataset.loaded || balanceEl.dataset.loaded === "0")) {
+        balanceEl.textContent = `0 ${tLobby("chipsUnit")}`;
+      }
+
+      // Tablo başlıkları ve buton metinlerini yeniden uygula
+      applyTableRowsLanguage();
+    }
+
+    function setLobbyLang(lang) {
+      const code = String(lang || "").toLowerCase().slice(0, 2);
+      lobbyLang = LOBBY_SUPPORTED_LANGS.includes(code) ? code : "tr";
+      localStorage.setItem("lang", lobbyLang);
+      localStorage.setItem("salomanje_lang", lobbyLang);
+      applyLobbyTexts();
+    }
+
+    /* ---------- Mevcut lobi mantığı ---------- */
     const GAME_ROUTES = {
       texas: "/texas.html",
       zpoker: "/zpoker.html",
     };
+
+    let lastTables = [];
 
     function openGame(gameKey) {
       const route = GAME_ROUTES[gameKey];
@@ -346,12 +734,60 @@
         if (!res.ok) return;
         const data = await res.json();
         const user = data.user || data;
-        document.getElementById("usernameLabel").textContent = user.username || "Oyuncu";
+        const username = user.username || tLobby("player");
         const chips = Number(user.chips ?? user.balance ?? 0);
-        document.getElementById("balanceLabel").textContent = `${chips.toLocaleString("tr-TR")} çip`;
-        document.getElementById("profileContent").textContent =
-          `Kullanıcı: ${user.username || "-"} | Bakiye: ${chips.toLocaleString("tr-TR")} çip`;
+        const usernameEl = document.getElementById("usernameLabel");
+        usernameEl.textContent = username;
+        usernameEl.dataset.loaded = "1";
+        const balanceEl = document.getElementById("balanceLabel");
+        balanceEl.textContent = `${chips.toLocaleString(lobbyLang === "tr" ? "tr-TR" : "en-US")} ${tLobby("chipsUnit")}`;
+        balanceEl.dataset.loaded = "1";
+        document.getElementById("profileContent").textContent = tLobby("profileLine", {
+          username,
+          chips: chips.toLocaleString(lobbyLang === "tr" ? "tr-TR" : "en-US"),
+        });
       } catch (_) {}
+    }
+
+    function applyTableRowsLanguage() {
+      const tbody = document.getElementById("tablesBody");
+      if (!tbody) return;
+      if (lastTables.length === 0) {
+        if (tbody.querySelector("tr[data-empty]")) {
+          tbody.innerHTML = `<tr data-empty><td colspan="5" class="muted">${tLobby("noTables")}</td></tr>`;
+        }
+        return;
+      }
+      renderTables(lastTables);
+    }
+
+    function renderTables(filtered) {
+      const tbody = document.getElementById("tablesBody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr data-empty><td colspan="5" class="muted">${tLobby("noTables")}</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = filtered.map((t) => {
+        const variant = String(t.variant || "texas").toLowerCase();
+        const targetPage = GAME_ROUTES[variant] || "/texas.html";
+        const seatsText = `${t.playerCount ?? t.players_count ?? 0}/${t.maxSeats ?? t.max_seats ?? 6}`;
+        const buyInText = Number(t.buyIn ?? t.buy_in ?? 0).toLocaleString(
+          lobbyLang === "tr" ? "tr-TR" : "en-US"
+        );
+        return `
+          <tr>
+            <td>#${t.id}</td>
+            <td>${variant === "zpoker" ? "zPoker" : "Texas Hold'em"}</td>
+            <td>${buyInText}</td>
+            <td>${seatsText}</td>
+            <td>
+              <button type="button" onclick="window.location.href='${targetPage}?tableId=${encodeURIComponent(t.id)}'">
+                ${tLobby("joinTable")}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
     }
 
     async function loadTables() {
@@ -369,32 +805,11 @@
           ["texas", "zpoker"].includes(String(t.variant || "").toLowerCase())
         );
 
-        if (filtered.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5" class="muted">Aktif Texas Hold\'em veya zPoker masası yok.</td></tr>';
-          return;
-        }
-
-        tbody.innerHTML = filtered.map((t) => {
-          const variant = String(t.variant || "texas").toLowerCase();
-          const targetPage = GAME_ROUTES[variant] || "/texas.html";
-          const seatsText = `${t.playerCount ?? t.players_count ?? 0}/${t.maxSeats ?? t.max_seats ?? 6}`;
-          return `
-            <tr>
-              <td>#${t.id}</td>
-              <td>${variant === "zpoker" ? "zPoker" : "Texas Hold'em"}</td>
-              <td>${Number(t.buyIn ?? t.buy_in ?? 0).toLocaleString("tr-TR")}</td>
-              <td>${seatsText}</td>
-              <td>
-                <button type="button" onclick="window.location.href='${targetPage}?tableId=${encodeURIComponent(t.id)}'">
-                  Masaya Gir
-                </button>
-              </td>
-            </tr>
-          `;
-        }).join("");
+        lastTables = filtered;
+        renderTables(filtered);
       } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="5" class="muted">Masalar alınamadı.</td></tr>';
-        setStatus(`Masa listesi hatası: ${err.message}`, true);
+        tbody.innerHTML = `<tr data-empty><td colspan="5" class="muted">${tLobby("tablesError")}</td></tr>`;
+        setStatus(tLobby("tableListError", { msg: err.message }), true);
       }
     }
 
@@ -402,44 +817,4 @@
       e.preventDefault();
       const variant = document.getElementById("tableVariant").value;
       const buyIn = Number(document.getElementById("tableBuyIn").value);
-      const maxSeats = Number(document.getElementById("tableMaxSeats").value);
-
-      try {
-        const res = await fetch("/api/poker/tables", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...getAuthHeaders(),
-          },
-          credentials: "include",
-          body: JSON.stringify({ variant, buyIn, maxSeats }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setStatus(data.error || "Masa oluşturulamadı.", true);
-          return;
-        }
-        const tableId = data.table?.id ?? data.id;
-        const page = GAME_ROUTES[variant] || "/texas.html";
-        window.location.href = tableId ? `${page}?tableId=${encodeURIComponent(tableId)}` : page;
-      } catch (err) {
-        setStatus(`Bağlantı hatası: ${err.message}`, true);
-      }
-    });
-
-    document.getElementById("refreshBtn").addEventListener("click", async () => {
-      await Promise.all([loadMe(), loadTables()]);
-      setStatus("Lobi güncellendi.");
-    });
-
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
-      localStorage.removeItem("token");
-      await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
-      window.location.href = "/index.html";
-    });
-
-    loadMe();
-    loadTables();
-  </script>
-</body>
-</html>
+      const maxSeats = Number
