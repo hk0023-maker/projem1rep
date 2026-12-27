@@ -143,13 +143,14 @@ function requireAuth(req, res, next) {
 async function closeExpiredPokerTables(db) {
   const { rowCount } = await db.query(`
     UPDATE public.poker_tables
-    SET status = 'closed'
-    WHERE status = 'open'
+    SET status = 'finished'
+    WHERE status IN ('lobby', 'open')
       AND created_at < NOW() - INTERVAL '24 hours'
     RETURNING id
   `);
   return rowCount;
 }
+
 
 
 // Sağlık kontrolü
