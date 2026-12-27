@@ -163,6 +163,9 @@ app.get("/api/health", async (_req, res) => {
     return res.status(500).json({ ok: false });
   }
 });
+
+const SUPPORTED_LANGS = ["tr", "en", "de", "it", "pt", "fr", "es"];
+
 //
 const USER_SELECT_FIELDS =
   "id, COALESCE(NULLIF(nickname, ''), email) AS username, email, nickname, lang, chips";
@@ -371,6 +374,54 @@ app.get("/api/poker/tables/:id", requireAuth, async (req, res) => {
   }
 });
 
+app.delete("/api/poker/tables/:id", requireAuth, async (req, res) => {
+  const tableId = Number(req.params.id);
+  if (!Number.isInteger(tableId) || tableId <= 0) {
+    return res.status(400).json({ error: "Invalid table id." });
+  }
+
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, owner_id, status, stage_status, hand_number
+       FROM public.poker_tables
+       WHERE id = $1`,
+      [tableId]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: "Table not found." });
+    }
+
+    const table = rows[0];
+    const userId = req.user?.id ?? req.user?.userId;
+    if (!userId || String(table.owner_id) !== String(userId)) {
+      return res.status(403).json({ error: "Only the table owner can close this table." });
+    }
+
+    const status = String(table.status || "").toLowerCase();
+    const stage = String(table.stage_status || "").toLowerCase();
+    const handNo = Number(table.hand_number || 0);
+    const notStarted =
+      ["lobby", "open", "waiting", "pending"].includes(status) &&
+      !["playing", "active", "in_progress", "started"].includes(stage) &&
+      handNo === 0;
+
+    if (!notStarted) {
+      return res.status(409).json({ error: "Cannot close a table after the game has started." });
+    }
+
+    await pool.query(
+      `UPDATE public.poker_tables
+       SET status = 'finished', ended_at = NOW()
+       WHERE id = $1`,
+      [tableId]
+    );
+
+    return res.json({ ok: true, id: tableId, status: "finished" });
+  } catch (err) {
+    console.error("DELETE /api/poker/tables/:id error:", err);
+    return res.status(500).json({ error: "Failed to close table." });
+  }  
+});
 // Kaldırılan mini oyun API'si için açık 404
 app.use("/api/games", (_req, res) => {
   return res.status(404).json({ error: "Mini games have been removed." });
