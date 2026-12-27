@@ -164,7 +164,7 @@ app.get("/api/health", async (_req, res) => {
 });
 //
 const USER_SELECT_FIELDS =
-  "id, COALESCE(nickname, email) AS username, email, nickname, lang, chips";
+  "id, COALESCE(NULLIF(nickname, ''), email) AS username, email, nickname, lang, chips";
 
 app.post("/api/auth/register", async (req, res) => {
   try {
