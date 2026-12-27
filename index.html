@@ -23,7 +23,9 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at top, #172554 0%, var(--bg) 60%);
+      background:
+        radial-gradient(900px 420px at 50% -6%, rgba(34, 211, 238, 0.14), transparent 60%),
+        radial-gradient(circle at top, #172554 0%, var(--bg) 62%);
       color: var(--text);
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       padding: 20px;
@@ -47,6 +49,11 @@
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+    .lang-btn:hover {
+      color: var(--text);
+      border-color: #334155;
     }
     .lang-btn.active {
       color: var(--accent-text);
@@ -55,19 +62,46 @@
     }
     .auth-card {
       background: rgba(17, 24, 39, 0.94);
+      backdrop-filter: blur(12px);
       border: 1px solid var(--border);
-      border-radius: 18px;
+      border-radius: 20px;
       padding: 28px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+      margin-bottom: 20px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .brand-wordmark {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.05;
+    }
+    .brand-name {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+    .brand-domain {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      color: var(--accent);
     }
     .auth-tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
       background: #0b1120;
+      border: 1px solid rgba(31, 41, 55, 0.8);
       padding: 5px;
       border-radius: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 22px;
     }
     .auth-tab {
       border: 0;
@@ -78,6 +112,7 @@
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease;
     }
     .auth-tab.active {
       background: var(--accent);
@@ -86,11 +121,13 @@
     h1 {
       margin: 0 0 6px;
       font-size: 24px;
+      letter-spacing: -0.02em;
     }
     .subtitle {
       margin: 0 0 20px;
       color: var(--muted);
       font-size: 14px;
+      line-height: 1.45;
     }
     .field {
       margin-bottom: 14px;
@@ -102,6 +139,11 @@
       font-weight: 500;
       color: #e5e7eb;
     }
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
     input {
       width: 100%;
       padding: 11px 13px;
@@ -111,9 +153,29 @@
       color: var(--text);
       font-size: 14px;
       outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    input.has-toggle {
+      padding-right: 42px;
     }
     input:focus {
       border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14);
+    }
+    .toggle-pass {
+      position: absolute;
+      right: 8px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .toggle-pass:hover {
+      color: var(--accent);
     }
     .submit-btn {
       width: 100%;
@@ -126,6 +188,14 @@
       font-size: 15px;
       font-weight: 700;
       cursor: pointer;
+      box-shadow: 0 10px 24px rgba(34, 211, 238, 0.2);
+      transition: transform 0.12s ease, filter 0.18s ease;
+    }
+    .submit-btn:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+    .submit-btn:active:not(:disabled) {
+      transform: translateY(1px);
     }
     .submit-btn:disabled {
       opacity: 0.65;
@@ -153,6 +223,17 @@
     </div>
 
     <div class="auth-card">
+      <a class="brand-logo" href="/" aria-label="salomanje.com">
+        <svg width="38" height="38" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="1" y="1" width="38" height="38" rx="11" fill="#0b1120" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="1.5"/>
+          <path d="M20 9.5C15.5 14.2 11.5 17.5 11.5 22.1C11.5 25.1 13.8 27 16.5 27C18 27 19.1 26.3 19.6 25.4L17.9 30.5H22.1L20.4 25.4C20.9 26.3 22 27 23.5 27C26.2 27 28.5 25.1 28.5 22.1C28.5 17.5 24.5 14.2 20 9.5Z" fill="#22d3ee"/>
+        </svg>
+        <span class="brand-wordmark">
+          <span class="brand-name">SALOMANJE</span>
+          <span class="brand-domain">SALOMANJE.COM</span>
+        </span>
+      </a>
+
       <div class="auth-tabs" role="tablist">
         <button type="button" id="tabLoginBtn" class="auth-tab active" onclick="setAuthMode('login')">Login</button>
         <button type="button" id="tabSignupBtn" class="auth-tab" onclick="setAuthMode('signup')">Sign Up</button>
@@ -174,7 +255,10 @@
 
         <div class="field">
           <label id="lblPassword" for="authPassword"></label>
-          <input id="authPassword" type="password" autocomplete="current-password" />
+          <div class="input-wrap">
+            <input id="authPassword" class="has-toggle" type="password" autocomplete="current-password" />
+            <button type="button" id="togglePassBtn" class="toggle-pass" onclick="togglePasswordVisibility()"></button>
+          </div>
         </div>
 
         <button type="submit" id="authSubmitBtn" class="submit-btn"></button>
@@ -195,6 +279,8 @@
         nicknameLabel: "Kullanıcı Adı (İsteğe bağlı)",
         nicknamePlaceholder: "Örn: Oyuncu1",
         passwordHint: "Boş veya herhangi bir değer girebilirsin",
+        showPass: "Göster",
+        hidePass: "Gizle",
         submitLogin: "Giriş Yap",
         submitSignup: "Kayıt Ol",
         signupSuccess: "Kayıt başarılı, yönlendiriliyor...",
@@ -210,6 +296,8 @@
         nicknameLabel: "Nickname (Optional)",
         nicknamePlaceholder: "e.g. Player1",
         passwordHint: "Leave empty or enter any value",
+        showPass: "Show",
+        hidePass: "Hide",
         submitLogin: "Login",
         submitSignup: "Sign Up",
         signupSuccess: "Registration successful, redirecting...",
@@ -225,6 +313,8 @@
         nicknameLabel: "Spitzname (Optional)",
         nicknamePlaceholder: "z. B. Spieler1",
         passwordHint: "Leer lassen oder beliebig eingeben",
+        showPass: "Zeigen",
+        hidePass: "Verbergen",
         submitLogin: "Anmelden",
         submitSignup: "Registrieren",
         signupSuccess: "Registrierung erfolgreich, Weiterleitung...",
@@ -240,6 +330,8 @@
         nicknameLabel: "Pseudo (Optionnel)",
         nicknamePlaceholder: "Ex. Joueur1",
         passwordHint: "Vide ou n'importe quelle valeur",
+        showPass: "Afficher",
+        hidePass: "Masquer",
         submitLogin: "Connexion",
         submitSignup: "Inscription",
         signupSuccess: "Inscription réussie, redirection...",
@@ -255,6 +347,8 @@
         nicknameLabel: "Apodo (Opcional)",
         nicknamePlaceholder: "Ej. Jugador1",
         passwordHint: "Vacío o cualquier valor",
+        showPass: "Mostrar",
+        hidePass: "Ocultar",
         submitLogin: "Iniciar sesión",
         submitSignup: "Registrarse",
         signupSuccess: "Registro completado, redirigiendo...",
@@ -282,6 +376,13 @@
 
     function tAuth(key) {
       return (AUTH_I18N[currentLang] && AUTH_I18N[currentLang][key]) || AUTH_I18N.en[key] || key;
+    }
+
+    function togglePasswordVisibility() {
+      const input = document.getElementById("authPassword");
+      const isHidden = input.type === "password";
+      input.type = isHidden ? "text" : "password";
+      document.getElementById("togglePassBtn").textContent = isHidden ? tAuth("hidePass") : tAuth("showPass");
     }
 
     function setAuthLang(lang) {
@@ -312,6 +413,9 @@
       document.getElementById("lblPassword").textContent = tAuth("passwordLabel");
       document.getElementById("authPassword").placeholder = tAuth("passwordHint");
       document.getElementById("authPassword").autocomplete = isSignup ? "new-password" : "current-password";
+      const passInput = document.getElementById("authPassword");
+      document.getElementById("togglePassBtn").textContent =
+        passInput.type === "password" ? tAuth("showPass") : tAuth("hidePass");
       document.getElementById("authSubmitBtn").textContent = isSignup ? tAuth("submitSignup") : tAuth("submitLogin");
       document.getElementById("nicknameGroup").style.display = isSignup ? "block" : "none";
     }
