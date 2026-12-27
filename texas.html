@@ -612,15 +612,24 @@
 
     async function pollTableState() {
       if (!activeTableId) return;
-      const { res, data } = await api(
+
+        let { res, data } = await api(
         `/api/poker/table?email=${encodeURIComponent(currentEmail)}&tableId=${encodeURIComponent(activeTableId)}`
       );
-      if (!res.ok || !data.ok || !data.table) {
-        setToast("actionMsg", data.message || data.error || "Masa yüklenemedi.", false);
-        return;
+
+      if (res.status === 404) {
+        ({ res, data } = await api(`/api/poker/tables/${encodeURIComponent(activeTableId)}`));
       }
-      renderTableData(data.table);
+
+      const tbl = data?.table || (data?.id ? data : null);
+        if (!res.ok || data?.ok === false || !tbl) {
+          const detail = data?.message || data?.error || `HTTP ${res.status}`;
+          setToast("actionMsg", `Masa yüklenemedi (${detail}).`, false);
+        return;
     }
+
+  renderTableData(tbl);
+}}
 
     (async () => {
       const ok = await ensureSessionUser();
