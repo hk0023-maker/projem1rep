@@ -246,7 +246,6 @@
 
     th { color: var(--muted); font-weight: 600; }
 
-    .hidden { display: none; }
     .muted { color: var(--muted); }
     .status-msg { margin-top: 10px; font-size: 0.88rem; color: #93c5fd; }
     .hidden { display: none !important; }
@@ -350,11 +349,14 @@
     <section id="sectionProfile" class="panel hidden">
       <h2 id="profileTitle">Profil</h2>
       <div id="profileContent" class="muted">Yükleniyor...</div>
+     </section>
+
     <section id="gameConfigFrame" class="config-frame hidden" aria-live="polite">
       <div class="config-header">
         <h3 id="configTitle">Texas Hold'em — Masa Ayarları</h3>
         <button type="button" onclick="closeGameConfig()">Kapat</button>
       </div>
+    </section>
 
     <form id="gameConfigForm" onsubmit="submitGameConfig(event)">
       <div class="field">
@@ -801,11 +803,14 @@
         selectedGameVariant === "zpoker" ? "zPoker Masası" : "Texas Hold'em Masası";
       msgEl.textContent = "";
       frame.classList.remove("hidden");
+      frame.style.display = "block";
       frame.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
     function closeGameConfig() {
-      document.getElementById("gameConfigFrame").classList.add("hidden");
+      const frame = document.getElementById("gameConfigFrame");
+      frame.classList.add("hidden");
+      frame.style.display = "none";
     }
 
     async function submitGameConfig(event) {
