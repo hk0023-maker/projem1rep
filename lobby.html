@@ -871,12 +871,6 @@
     let lastTables = [];
     let currentUserId = null;
 
-    function openGame(gameKey) {
-      const route = GAME_ROUTES[gameKey];
-      if (!route) return;
-      window.location.href = route;
-    }
-
     function switchTab(tab) {
       const map = {
         poker: "sectionPoker",
