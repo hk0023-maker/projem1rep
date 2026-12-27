@@ -71,7 +71,7 @@ app.get("/api/health", async (_req, res) => {
 app.get("/api/auth/me", requireAuth, async (req, res) => {
   try {
     const result = await pool.query(
-      "SELECT id, username, chips FROM users WHERE id = $1",
+      "SELECT id, COALESCE(nickname, email) AS username, email, nickname, lang, chips FROM users WHERE id = $1",
       [req.user.id]
     );
     if (result.rowCount === 0) {
@@ -83,6 +83,7 @@ app.get("/api/auth/me", requireAuth, async (req, res) => {
     return res.status(500).json({ error: "Failed to fetch user" });
   }
 });
+
 
 // Sadece Texas Hold'em ve zPoker masalarını listele
 app.get("/api/poker/tables", requireAuth, async (_req, res) => {
