@@ -113,15 +113,21 @@
       border-color: #3d5268;
     }
 
-    button.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #06210f;
-      font-weight: 700;
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
     }
 
-    button.primary:hover {
-      background: #16a34a;
+    button.danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.28);
+      border-color: var(--danger);
+      color: #fee2e2;
     }
 
     main {
@@ -202,6 +208,14 @@
       font-size: 0.92rem;
     }
 
+    .tables-box {
+      margin-top: 24px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
     .tables-header {
       display: flex;
       flex-wrap: wrap;
@@ -211,20 +225,11 @@
       margin-bottom: 14px;
     }
 
-    .create-form {
+    .action-group {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
-    }
-
-    select, input {
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 0.9rem;
     }
 
     table {
@@ -291,41 +296,29 @@
         </button>
       </div>
 
-      <hr style="border: 0; border-top: 1px solid var(--border); margin: 24px 0;" />
+      <div class="tables-box" aria-label="Open Tables">
+        <div class="tables-header">
+          <h2 style="margin: 0;" id="openTablesTitle">Açık Masalar</h2>
+        </div>
 
-      <div class="tables-header">
-        <h2 style="margin: 0;" id="openTablesTitle">Açık Masalar</h2>
-        <form id="createTableForm" class="create-form">
-          <select id="tableVariant" name="variant" aria-label="Varyant">
-            <option value="texas">Texas Hold'em</option>
-            <option value="zpoker">zPoker</option>
-          </select>
-          <input id="tableBuyIn" name="buyIn" type="number" min="100" step="100" value="1000" aria-label="Buy-in" />
-          <select id="tableMaxSeats" name="maxSeats" aria-label="Koltuk Sayısı">
-            <option value="6">6 Koltuk</option>
-            <option value="9">9 Koltuk</option>
-          </select>
-          <button type="submit" class="primary" id="createTableBtn">Masa Aç</button>
-        </form>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th id="thTable">Masa</th>
+                <th id="thVariant">Varyant</th>
+                <th id="thBuyIn">Buy-In</th>
+                <th id="thPlayers">Oyuncular</th>
+                <th id="thAction">İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="tablesBody">
+              <tr><td colspan="5" class="muted" id="tablesLoading">Masalar yükleniyor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="lobbyStatus" class="status-msg"></div>
       </div>
-
-      <div style="overflow-x: auto;">
-        <table>
-          <thead>
-            <tr>
-              <th id="thTable">Masa</th>
-              <th id="thVariant">Varyant</th>
-              <th id="thBuyIn">Buy-In</th>
-              <th id="thPlayers">Oyuncular</th>
-              <th id="thAction">İşlem</th>
-            </tr>
-          </thead>
-          <tbody id="tablesBody">
-            <tr><td colspan="5" class="muted" id="tablesLoading">Masalar yükleniyor...</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div id="lobbyStatus" class="status-msg"></div>
     </section>
 
     <section id="sectionSocial" class="panel hidden">
@@ -357,7 +350,6 @@
         tileTexasSub: "Klasik çok oyunculu masa",
         tileZpokerSub: "Birleşik poker varyantı",
         openTables: "Açık Masalar",
-        createTableBtn: "Masa Aç",
         thTable: "Masa",
         thVariant: "Varyant",
         thBuyIn: "Buy-In",
@@ -368,6 +360,10 @@
         tablesError: "Masalar alınamadı.",
         tableListError: "Masa listesi hatası: {msg}",
         joinTable: "Masaya Gir",
+        closeTable: "Masayı Kapat",
+        closeTableConfirm: "#{id} numaralı masayı kapatmak istediğinize emin misiniz?",
+        closeTableSuccess: "#{id} numaralı masa kapatıldı.",
+        closeTableError: "Masa kapatılamadı.",
         socialTitle: "Arkadaşlar ve Gruplar",
         socialSubtitle: "Sosyal verileriniz mevcut API uçlarından yüklenir.",
         noSocialData: "Henüz veri yok.",
@@ -377,7 +373,6 @@
         player: "Oyuncu",
         chipsUnit: "çip",
         lobbyRefreshed: "Lobi güncellendi.",
-        createTableError: "Masa oluşturulamadı.",
         connectionError: "Bağlantı hatası: {msg}",
       },
       en: {
@@ -394,7 +389,6 @@
         tileTexasSub: "Classic multiplayer table",
         tileZpokerSub: "Unified poker variant",
         openTables: "Open Tables",
-        createTableBtn: "Create Table",
         thTable: "Table",
         thVariant: "Variant",
         thBuyIn: "Buy-In",
@@ -405,6 +399,10 @@
         tablesError: "Could not load tables.",
         tableListError: "Table list error: {msg}",
         joinTable: "Join Table",
+        closeTable: "Close Table",
+        closeTableConfirm: "Are you sure you want to close table #{id}?",
+        closeTableSuccess: "Table #{id} has been closed.",
+        closeTableError: "Could not close table.",
         socialTitle: "Friends and Groups",
         socialSubtitle: "Your social data is loaded from the existing API endpoints.",
         noSocialData: "No data yet.",
@@ -414,7 +412,6 @@
         player: "Player",
         chipsUnit: "chips",
         lobbyRefreshed: "Lobby refreshed.",
-        createTableError: "Could not create table.",
         connectionError: "Connection error: {msg}",
       },
       de: {
@@ -431,7 +428,6 @@
         tileTexasSub: "Klassischer Mehrspielertisch",
         tileZpokerSub: "Vereinte Poker-Variante",
         openTables: "Offene Tische",
-        createTableBtn: "Tisch erstellen",
         thTable: "Tisch",
         thVariant: "Variante",
         thBuyIn: "Buy-In",
@@ -442,6 +438,10 @@
         tablesError: "Tische konnten nicht geladen werden.",
         tableListError: "Tischlistenfehler: {msg}",
         joinTable: "Tisch beitreten",
+        closeTable: "Tisch schließen",
+        closeTableConfirm: "Möchtest du Tisch #{id} wirklich schließen?",
+        closeTableSuccess: "Tisch #{id} wurde geschlossen.",
+        closeTableError: "Tisch konnte nicht geschlossen werden.",
         socialTitle: "Freunde und Gruppen",
         socialSubtitle: "Deine sozialen Daten werden über die vorhandenen API-Endpunkte geladen.",
         noSocialData: "Noch keine Daten.",
@@ -451,7 +451,6 @@
         player: "Spieler",
         chipsUnit: "Chips",
         lobbyRefreshed: "Lobby aktualisiert.",
-        createTableError: "Tisch konnte nicht erstellt werden.",
         connectionError: "Verbindungsfehler: {msg}",
       },
       it: {
@@ -468,7 +467,6 @@
         tileTexasSub: "Tavolo multiplayer classico",
         tileZpokerSub: "Variante di poker unificata",
         openTables: "Tavoli aperti",
-        createTableBtn: "Crea tavolo",
         thTable: "Tavolo",
         thVariant: "Variante",
         thBuyIn: "Buy-In",
@@ -479,6 +477,10 @@
         tablesError: "Impossibile caricare i tavoli.",
         tableListError: "Errore elenco tavoli: {msg}",
         joinTable: "Entra al tavolo",
+        closeTable: "Chiudi tavolo",
+        closeTableConfirm: "Vuoi davvero chiudere il tavolo #{id}?",
+        closeTableSuccess: "Tavolo #{id} chiuso.",
+        closeTableError: "Impossibile chiudere il tavolo.",
         socialTitle: "Amici e gruppi",
         socialSubtitle: "I tuoi dati social vengono caricati dagli endpoint API esistenti.",
         noSocialData: "Ancora nessun dato.",
@@ -488,7 +490,6 @@
         player: "Giocatore",
         chipsUnit: "fiches",
         lobbyRefreshed: "Lobby aggiornata.",
-        createTableError: "Impossibile creare il tavolo.",
         connectionError: "Errore di connessione: {msg}",
       },
       pt: {
@@ -505,7 +506,6 @@
         tileTexasSub: "Mesa multijogador clássica",
         tileZpokerSub: "Variante unificada de poker",
         openTables: "Mesas abertas",
-        createTableBtn: "Criar mesa",
         thTable: "Mesa",
         thVariant: "Variante",
         thBuyIn: "Buy-In",
@@ -516,6 +516,10 @@
         tablesError: "Não foi possível carregar as mesas.",
         tableListError: "Erro na lista de mesas: {msg}",
         joinTable: "Entrar na mesa",
+        closeTable: "Fechar mesa",
+        closeTableConfirm: "Tem certeza de que deseja fechar a mesa #{id}?",
+        closeTableSuccess: "Mesa #{id} fechada.",
+        closeTableError: "Não foi possível fechar a mesa.",
         socialTitle: "Amigos e grupos",
         socialSubtitle: "Seus dados sociais são carregados dos endpoints de API existentes.",
         noSocialData: "Ainda sem dados.",
@@ -525,7 +529,6 @@
         player: "Jogador",
         chipsUnit: "fichas",
         lobbyRefreshed: "Lobby atualizado.",
-        createTableError: "Não foi possível criar a mesa.",
         connectionError: "Erro de conexão: {msg}",
       },
       fr: {
@@ -542,7 +545,6 @@
         tileTexasSub: "Table multijoueur classique",
         tileZpokerSub: "Variante de poker unifiée",
         openTables: "Tables ouvertes",
-        createTableBtn: "Créer une table",
         thTable: "Table",
         thVariant: "Variante",
         thBuyIn: "Buy-In",
@@ -553,6 +555,10 @@
         tablesError: "Impossible de charger les tables.",
         tableListError: "Erreur de liste de tables : {msg}",
         joinTable: "Rejoindre la table",
+        closeTable: "Fermer la table",
+        closeTableConfirm: "Voulez-vous vraiment fermer la table #{id} ?",
+        closeTableSuccess: "Table #{id} fermée.",
+        closeTableError: "Impossible de fermer la table.",
         socialTitle: "Amis et groupes",
         socialSubtitle: "Vos données sociales sont chargées depuis les points de terminaison API existants.",
         noSocialData: "Aucune donnée pour le moment.",
@@ -562,7 +568,6 @@
         player: "Joueur",
         chipsUnit: "jetons",
         lobbyRefreshed: "Lobby actualisé.",
-        createTableError: "Impossible de créer la table.",
         connectionError: "Erreur de connexion : {msg}",
       },
       es: {
@@ -579,7 +584,6 @@
         tileTexasSub: "Mesa multijugador clásica",
         tileZpokerSub: "Variante unificada de póquer",
         openTables: "Mesas abiertas",
-        createTableBtn: "Crear mesa",
         thTable: "Mesa",
         thVariant: "Variante",
         thBuyIn: "Buy-In",
@@ -590,6 +594,10 @@
         tablesError: "No se pudieron cargar las mesas.",
         tableListError: "Error en la lista de mesas: {msg}",
         joinTable: "Entrar a la mesa",
+        closeTable: "Cerrar mesa",
+        closeTableConfirm: "¿Seguro que quieres cerrar la mesa #{id}?",
+        closeTableSuccess: "Mesa #{id} cerrada.",
+        closeTableError: "No se pudo cerrar la mesa.",
         socialTitle: "Amigos y grupos",
         socialSubtitle: "Tus datos sociales se cargan desde los endpoints de API existentes.",
         noSocialData: "Aún no hay datos.",
@@ -599,7 +607,6 @@
         player: "Jugador",
         chipsUnit: "fichas",
         lobbyRefreshed: "Lobby actualizado.",
-        createTableError: "No se pudo crear la mesa.",
         connectionError: "Error de conexión: {msg}",
       },
     };
@@ -653,7 +660,6 @@
       set("tileZpokerTag", "tileActive");
       set("tileZpokerSub", "tileZpokerSub");
       set("openTablesTitle", "openTables");
-      set("createTableBtn", "createTableBtn");
       set("thTable", "thTable");
       set("thVariant", "thVariant");
       set("thBuyIn", "thBuyIn");
@@ -692,7 +698,19 @@
       zpoker: "/zpoker.html",
     };
 
+    const NOT_STARTED_STATUSES = new Set(["lobby", "open", "waiting", "pending"]);
+    const STARTED_OR_CLOSED_STATUSES = new Set([
+      "playing",
+      "active",
+      "in_progress",
+      "started",
+      "running",
+      "finished",
+      "closed",
+    ]);
+
     let lastTables = [];
+    let currentUserId = null;
 
     function openGame(gameKey) {
       const route = GAME_ROUTES[gameKey];
@@ -725,6 +743,27 @@
       return token ? { Authorization: `Bearer ${token}` } : {};
     }
 
+    function isGameNotStarted(table) {
+      const status = String(table.status || "lobby").toLowerCase();
+      const stage = String(table.stage_status ?? table.stageStatus ?? "").toLowerCase();
+      const handNo = Number(table.hand_number ?? table.handNumber ?? 0);
+      const pot = Number(table.pot ?? 0);
+
+      if (STARTED_OR_CLOSED_STATUSES.has(status)) return false;
+      if (["playing", "active", "in_progress", "started", "closed", "finished"].includes(stage)) {
+        return false;
+      }
+      if (handNo > 0 || pot > 0) return false;
+      return NOT_STARTED_STATUSES.has(status) || status === "";
+    }
+
+    function isTableOwner(table) {
+      if (currentUserId === null || currentUserId === undefined) return false;
+      const ownerId = table.owner_id ?? table.ownerId ?? table.created_by ?? table.createdBy;
+      if (ownerId === null || ownerId === undefined) return false;
+      return String(ownerId) === String(currentUserId);
+    }
+
     async function loadMe() {
       try {
         const res = await fetch("/api/auth/me", {
@@ -734,6 +773,7 @@
         if (!res.ok) return;
         const data = await res.json();
         const user = data.user || data;
+        currentUserId = user.id ?? user.userId ?? null;
         const username = user.username || tLobby("player");
         const chips = Number(user.chips ?? user.balance ?? 0);
         const usernameEl = document.getElementById("usernameLabel");
@@ -747,6 +787,9 @@
           username,
           chips: chipsText,
         });
+        if (lastTables.length > 0) {
+          renderTables(lastTables);
+        }
       } catch (_) {}
     }
 
@@ -775,6 +818,10 @@
         const buyInText = Number(t.buyIn ?? t.buy_in ?? 0).toLocaleString(
           lobbyLang === "tr" ? "tr-TR" : "en-US"
         );
+        const canClose = isTableOwner(t) && isGameNotStarted(t);
+        const closeBtnHtml = canClose
+          ? `<button type="button" class="danger" onclick="closeTable(${Number(t.id)})">${tLobby("closeTable")}</button>`
+          : "";
         return `
           <tr>
             <td>#${t.id}</td>
@@ -782,13 +829,48 @@
             <td>${buyInText}</td>
             <td>${seatsText}</td>
             <td>
-              <button type="button" onclick="window.location.href='${targetPage}?tableId=${encodeURIComponent(t.id)}'">
-                ${tLobby("joinTable")}
-              </button>
+              <div class="action-group">
+                <button type="button" onclick="window.location.href='${targetPage}?tableId=${encodeURIComponent(t.id)}'">
+                  ${tLobby("joinTable")}
+                </button>
+                ${closeBtnHtml}
+              </div>
             </td>
           </tr>
         `;
       }).join("");
+    }
+
+    async function closeTable(tableId) {
+      if (!tableId) return;
+      if (!window.confirm(tLobby("closeTableConfirm", { id: tableId }))) return;
+
+      try {
+        let res = await fetch(`/api/poker/tables/${encodeURIComponent(tableId)}`, {
+          method: "DELETE",
+          headers: getAuthHeaders(),
+          credentials: "include",
+        });
+
+        if (res.status === 404 || res.status === 405) {
+          res = await fetch(`/api/poker/tables/${encodeURIComponent(tableId)}/close`, {
+            method: "POST",
+            headers: getAuthHeaders(),
+            credentials: "include",
+          });
+        }
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setStatus(data.error || tLobby("closeTableError"), true);
+          return;
+        }
+
+        setStatus(tLobby("closeTableSuccess", { id: tableId }));
+        await loadTables();
+      } catch (err) {
+        setStatus(tLobby("connectionError", { msg: err.message }), true);
+      }
     }
 
     async function loadTables() {
@@ -803,7 +885,9 @@
         const tables = Array.isArray(data.tables) ? data.tables : Array.isArray(data) ? data : [];
 
         const filtered = tables.filter((t) =>
-          ["texas", "zpoker"].includes(String(t.variant || "").toLowerCase())
+          ["texas", "zpoker"].includes(String(t.variant || "").toLowerCase()) &&
+          String(t.status || "lobby").toLowerCase() !== "finished" &&
+          String(t.status || "lobby").toLowerCase() !== "closed"
         );
 
         lastTables = filtered;
@@ -813,35 +897,6 @@
         setStatus(tLobby("tableListError", { msg: err.message }), true);
       }
     }
-
-    document.getElementById("createTableForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const variant = document.getElementById("tableVariant").value;
-      const buyIn = Number(document.getElementById("tableBuyIn").value);
-      const maxSeats = Number(document.getElementById("tableMaxSeats").value);
-
-      try {
-        const res = await fetch("/api/poker/tables", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...getAuthHeaders(),
-          },
-          credentials: "include",
-          body: JSON.stringify({ variant, buyIn, maxSeats }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setStatus(data.error || tLobby("createTableError"), true);
-          return;
-        }
-        const tableId = data.table?.id ?? data.id;
-        const page = GAME_ROUTES[variant] || "/texas.html";
-        window.location.href = tableId ? `${page}?tableId=${encodeURIComponent(tableId)}` : page;
-      } catch (err) {
-        setStatus(tLobby("connectionError", { msg: err.message }), true);
-      }
-    });
 
     document.getElementById("refreshBtn").addEventListener("click", async () => {
       await Promise.all([loadMe(), loadTables()]);
@@ -854,10 +909,10 @@
       window.location.href = "/index.html";
     });
 
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       setLobbyLang(resolveInitialLang());
-      loadMe();
-      loadTables();
+      await loadMe();
+      await loadTables();
     });
   </script>
 </body>
