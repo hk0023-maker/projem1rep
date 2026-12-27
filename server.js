@@ -42,6 +42,18 @@ function requireAuth(req, res, next) {
   req.user = { id: userId };
   return next();
 }
+// açık kalan masaları kapa
+async function closeExpiredPokerTables(db) {
+  const { rowCount } = await db.query(`
+    UPDATE public.poker_tables
+    SET status = 'closed',
+        closed_at = NOW()
+    WHERE status = 'open'
+      AND COALESCE(last_activity_at, created_at) < NOW() - INTERVAL '24 hours'
+    RETURNING id
+  `);
+  return rowCount;
+}
 
 
 // Sağlık kontrolü
