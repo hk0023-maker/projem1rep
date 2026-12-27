@@ -206,4 +206,14 @@ const server = http.createServer(app);
 
 server.listen(PORT, () => {
   console.log(`Server listening on http://localhost:${PORT}`);
+  
+  // Sonrasında her 10 dakikada bir (600.000 ms) otomatik tekrarla
+  setInterval(async () => {
+    try {
+      const count = await closeExpiredPokerTables(pool);
+      if (count > 0) console.log(`Auto-closed ${count} expired poker tables`);
+    } catch (err) {
+    console.error("Scheduled cleanup error:", err);
+    }
+  }, 10 * 60 * 1000);
 });
