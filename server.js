@@ -46,10 +46,9 @@ function requireAuth(req, res, next) {
 async function closeExpiredPokerTables(db) {
   const { rowCount } = await db.query(`
     UPDATE public.poker_tables
-    SET status = 'closed',
-        closed_at = NOW()
+    SET status = 'closed'
     WHERE status = 'open'
-      AND COALESCE(last_activity_at, created_at) < NOW() - INTERVAL '24 hours'
+      AND created_at < NOW() - INTERVAL '24 hours'
     RETURNING id
   `);
   return rowCount;
