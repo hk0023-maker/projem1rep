@@ -1,6 +1,6 @@
 (function (global) {
   const LANG_KEY = "salomanje_lang";
-  const SUPPORTED_LANGS = ["tr", "en", "de", "it", "pt", "fr"];
+  const SUPPORTED_LANGS = ["tr", "en", "de", "it", "pt", "fr", "es"];
 
   const DICTS = {
     tr: {
