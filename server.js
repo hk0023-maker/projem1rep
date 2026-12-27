@@ -20,28 +20,125 @@ const pool = new Pool({
 
 const ALLOWED_POKER_VARIANTS = new Set(["texas", "zpoker", "zpoker_open"]);
 
+const crypto = require("crypto");
+
 const app = express();
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname)));
 
+const AUTH_COOKIE_NAME = "salomanje_auth";
+const AUTH_TOKEN_TTL_SEC = 60 * 60 * 24 * 7; // 7 gün
+const AUTH_SECRET =
+  process.env.AUTH_SECRET ||
+  process.env.JWT_SECRET ||
+  crypto.createHash("sha256").update(process.env.DATABASE_URL || "dev-secret").digest("hex");
+
+function parseCookies(cookieHeader = "") {
+  const out = {};
+  for (const part of cookieHeader.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) out[key] = decodeURIComponent(val);
+  }
+  return out;
+}
+
+function signAuthToken(userId) {
+  const payload = Buffer.from(
+    JSON.stringify({ sub: Number(userId), exp: Math.floor(Date.now() / 1000) + AUTH_TOKEN_TTL_SEC })
+  ).toString("base64url");
+  const sig = crypto.createHmac("sha256", AUTH_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+function verifyAuthToken(token) {
+  if (!token || typeof token !== "string") return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expected = crypto.createHmac("sha256", AUTH_SECRET).update(payload).digest("base64url");
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (!data.exp || data.exp < Math.floor(Date.now() / 1000)) return null;
+    const uid = Number(data.sub);
+    return Number.isInteger(uid) && uid > 0 ? uid : null;
+  } catch {
+    return null;
+  }
+}
+
+function setAuthCookie(res, token) {
+  const isProd = process.env.NODE_ENV === "production" || process.env.COOKIE_SECURE === "true";
+  const attrs = [
+    `${AUTH_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${AUTH_TOKEN_TTL_SEC}`,
+  ];
+  if (isProd) attrs.push("Secure");
+  res.setHeader("Set-Cookie", attrs.join("; "));
+}
+
+function clearAuthCookie(res) {
+  const isProd = process.env.NODE_ENV === "production" || process.env.COOKIE_SECURE === "true";
+  const attrs = [
+    `${AUTH_COOKIE_NAME}=`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    "Max-Age=0",
+  ];
+  if (isProd) attrs.push("Secure");
+  res.setHeader("Set-Cookie", attrs.join("; "));
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  if (!storedHash || typeof storedHash !== "string" || !storedHash.includes(":")) return false;
+  const [salt, keyHex] = storedHash.split(":");
+  const keyBuf = Buffer.from(keyHex, "hex");
+  const derived = crypto.scryptSync(password, salt, 64);
+  return keyBuf.length === derived.length && crypto.timingSafeEqual(keyBuf, derived);
+}
+
 function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization || "";
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
-  const hasHeaderUser = Boolean(req.headers["x-user-id"]);
-  const allowDevFallback = process.env.SKIP_PASSWORD === "true";
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
+  const cookies = parseCookies(req.headers.cookie || "");
+  const token = bearerToken || cookies[AUTH_COOKIE_NAME] || null;
 
-  if (!token && !hasHeaderUser && !allowDevFallback) {
-    return res.status(401).json({ error: "Unauthorized" });
+  const tokenUserId = verifyAuthToken(token);
+  if (tokenUserId) {
+    req.user = { id: tokenUserId };
+    return next();
   }
 
-  const userId = Number(req.headers["x-user-id"] || 1);
-  if (!Number.isInteger(userId) || userId <= 0) {
-    return res.status(401).json({ error: "Invalid user context" });
+  const allowDevFallback =
+    process.env.NODE_ENV !== "production" && process.env.SKIP_PASSWORD === "true";
+  if (allowDevFallback && req.headers["x-user-id"]) {
+    const devId = Number(req.headers["x-user-id"]);
+    if (Number.isInteger(devId) && devId > 0) {
+      req.user = { id: devId };
+      return next();
+    }
   }
 
-  req.user = { id: userId };
-  return next();
+  return res.status(401).json({ error: "Unauthorized" });
 }
+
 // açık kalan masaları kapa
 async function closeExpiredPokerTables(db) {
   const { rowCount } = await db.query(`
