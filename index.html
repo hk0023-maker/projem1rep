@@ -188,7 +188,7 @@
       font-size: 15px;
       font-weight: 700;
       cursor: pointer;
-      box-shadow: 0 10px 24px rgba(34, 211, 238, 0.2);
+      box-shadow: 0 10px 24px rgba(251, 146, 60, 0.2);
       transition: transform 0.12s ease, filter 0.18s ease;
     }
     .submit-btn:hover:not(:disabled) {
@@ -218,8 +218,9 @@
       <button type="button" class="lang-btn" data-lang="tr" onclick="setAuthLang('tr')">TR</button>
       <button type="button" class="lang-btn" data-lang="en" onclick="setAuthLang('en')">EN</button>
       <button type="button" class="lang-btn" data-lang="de" onclick="setAuthLang('de')">DE</button>
+      <button type="button" class="lang-btn" data-lang="it" onclick="setAuthLang('it')">IT</button>
+      <button type="button" class="lang-btn" data-lang="pt" onclick="setAuthLang('pt')">PT</button>
       <button type="button" class="lang-btn" data-lang="fr" onclick="setAuthLang('fr')">FR</button>
-      <button type="button" class="lang-btn" data-lang="es" onclick="setAuthLang('es')">ES</button>
     </div>
 
     <div class="auth-card">
@@ -320,6 +321,40 @@
         signupSuccess: "Registrierung erfolgreich, Weiterleitung...",
         requestFailed: "Anfrage fehlgeschlagen.",
       },
+      it: {
+        tabLogin: "Accedi",
+        tabSignup: "Registrati",
+        loginSubtitle: "Accedi con la tua email (password opzionale in modalità test).",
+        signupSubtitle: "Crea un nuovo account e inizia subito.",
+        emailLabel: "Email",
+        passwordLabel: "Password (Opzionale)",
+        nicknameLabel: "Nickname (Opzionale)",
+        nicknamePlaceholder: "Es. Giocatore1",
+        passwordHint: "Lascia vuoto o inserisci qualsiasi valore",
+        showPass: "Mostra",
+        hidePass: "Nascondi",
+        submitLogin: "Accedi",
+        submitSignup: "Registrati",
+        signupSuccess: "Registrazione completata, reindirizzamento...",
+        requestFailed: "Richiesta fallita.",
+      },
+      pt: {
+        tabLogin: "Entrar",
+        tabSignup: "Cadastrar",
+        loginSubtitle: "Entre com seu e-mail (senha opcional no modo de teste).",
+        signupSubtitle: "Crie uma nova conta e comece agora.",
+        emailLabel: "E-mail",
+        passwordLabel: "Senha (Opcional)",
+        nicknameLabel: "Apelido (Opcional)",
+        nicknamePlaceholder: "Ex. Jogador1",
+        passwordHint: "Deixe vazio ou insira qualquer valor",
+        showPass: "Mostrar",
+        hidePass: "Ocultar",
+        submitLogin: "Entrar",
+        submitSignup: "Cadastrar",
+        signupSuccess: "Cadastro realizado, redirecionando...",
+        requestFailed: "A solicitação falhou.",
+      },
       fr: {
         tabLogin: "Connexion",
         tabSignup: "Inscription",
@@ -337,26 +372,9 @@
         signupSuccess: "Inscription réussie, redirection...",
         requestFailed: "La requête a échoué.",
       },
-      es: {
-        tabLogin: "Iniciar sesión",
-        tabSignup: "Registrarse",
-        loginSubtitle: "Inicia sesión con tu correo (contraseña opcional en modo prueba).",
-        signupSubtitle: "Crea una cuenta nueva y empieza ya.",
-        emailLabel: "Correo electrónico",
-        passwordLabel: "Contraseña (Opcional)",
-        nicknameLabel: "Apodo (Opcional)",
-        nicknamePlaceholder: "Ej. Jugador1",
-        passwordHint: "Vacío o cualquier valor",
-        showPass: "Mostrar",
-        hidePass: "Ocultar",
-        submitLogin: "Iniciar sesión",
-        submitSignup: "Registrarse",
-        signupSuccess: "Registro completado, redirigiendo...",
-        requestFailed: "La solicitud falló.",
-      },
     };
 
-    const SUPPORTED_LANGS = Object.keys(AUTH_I18N);
+    const SUPPORTED_LANGS = ["tr", "en", "de", "it", "pt", "fr"];
     let authMode = "login";
 
     function resolveInitialLang() {
@@ -369,7 +387,7 @@
         navigator.language ||
         "tr";
       const code = String(raw).toLowerCase().slice(0, 2);
-      return SUPPORTED_LANGS.includes(code) ? code : "en";
+      return SUPPORTED_LANGS.includes(code) ? code : "tr";
     }
 
     let currentLang = resolveInitialLang();
@@ -387,7 +405,7 @@
 
     function setAuthLang(lang) {
       const code = String(lang || "").toLowerCase().slice(0, 2);
-      currentLang = SUPPORTED_LANGS.includes(code) ? code : "en";
+      currentLang = SUPPORTED_LANGS.includes(code) ? code : "tr";
       localStorage.setItem("lang", currentLang);
       localStorage.setItem("salomanje_lang", currentLang);
       document.documentElement.lang = currentLang;
