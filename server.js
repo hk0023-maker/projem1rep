@@ -162,6 +162,87 @@ app.get("/api/health", async (_req, res) => {
     return res.status(500).json({ ok: false });
   }
 });
+//
+const USER_SELECT_FIELDS =
+  "id, COALESCE(nickname, email) AS username, email, nickname, lang, chips";
+
+app.post("/api/auth/register", async (req, res) => {
+  try {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const password = String(req.body?.password || "");
+    const nicknameRaw = String(req.body?.nickname || req.body?.username || "").trim();
+    const lang = ["tr", "en", "de", "fr", "es"].includes(req.body?.lang) ? req.body.lang : "tr";
+
+    if (!email || !email.includes("@")) {
+      return res.status(400).json({ ok: false, error: "Valid email is required" });
+    }
+    if (process.env.SKIP_PASSWORD !== "true" && password.length < 6) {
+      return res.status(400).json({ ok: false, error: "Password must be at least 6 characters" });
+    }
+
+    const existing = await pool.query("SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1", [email]);
+    if (existing.rowCount > 0) {
+      return res.status(409).json({ ok: false, error: "Email already registered" });
+    }
+
+    const passwordHash = password ? hashPassword(password) : null;
+    const nickname = nicknameRaw || email.split("@")[0];
+
+    const inserted = await pool.query(
+      `INSERT INTO users (email, password_hash, nickname, lang, chips)
+       VALUES ($1, $2, $3, $4, 10000)
+       RETURNING ${USER_SELECT_FIELDS}`,
+      [email, passwordHash, nickname, lang]
+    );
+
+    const user = inserted.rows[0];
+    setAuthCookie(res, signAuthToken(user.id));
+    return res.status(201).json({ ok: true, user });
+  } catch (err) {
+    console.error("POST /api/auth/register error:", err);
+    return res.status(500).json({ ok: false, error: "Registration failed" });
+  }
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const password = String(req.body?.password || "");
+
+    if (!email) {
+      return res.status(400).json({ ok: false, error: "Email is required" });
+    }
+
+    const found = await pool.query(
+      `SELECT id, password_hash, ${USER_SELECT_FIELDS}
+       FROM users
+       WHERE LOWER(email) = $1
+       LIMIT 1`,
+      [email]
+    );
+
+    if (found.rowCount === 0) {
+      return res.status(401).json({ ok: false, error: "Invalid credentials" });
+    }
+
+    const row = found.rows[0];
+    if (process.env.SKIP_PASSWORD !== "true" && !verifyPassword(password, row.password_hash)) {
+      return res.status(401).json({ ok: false, error: "Invalid credentials" });
+    }
+
+    const { password_hash: _ignored, ...user } = row;
+    setAuthCookie(res, signAuthToken(user.id));
+    return res.json({ ok: true, user });
+  } catch (err) {
+    console.error("POST /api/auth/login error:", err);
+    return res.status(500).json({ ok: false, error: "Login failed" });
+  }
+});
+
+app.post("/api/auth/logout", (_req, res) => {
+  clearAuthCookie(res);
+  return res.json({ ok: true });
+});
 
 // Aktif kullanıcı bilgisi
 app.get("/api/auth/me", requireAuth, async (req, res) => {
