@@ -734,19 +734,43 @@
       await loadTableState();
     }
 
+    let pollTimer = null;
+    let consecutiveErrors = 0;
+
+    function stopTablePolling() {
+      if (pollTimer !== null) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
     async function loadTableState() {
       try {
         const res = await fetch(
-          `/api/poker/table?email=${encodeURIComponent(myEmail)}&tableId=${encodeURIComponent(tableId)}`
+          `/api/poker/table?email=${encodeURIComponent(myEmail)}&tableId=${encodeURIComponent(tableId)}`,
+          { credentials: "include" }
         );
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
+        const data = await res.json().catch(() => ({}));
+
+        if (res.status === 401 || res.status === 403 || res.status === 404) {
+          stopTablePolling();
           setTableFeedback(data.message || t("tableLoadError"), "error");
           return;
         }
+
+        if (!res.ok || !data.ok) {
+          consecutiveErrors += 1;
+          setTableFeedback(data.message || t("tableLoadError"), "error");
+          if (consecutiveErrors >= 3) stopTablePolling();
+          return;
+        }
+
+        consecutiveErrors = 0;
         renderTable(data.table);
       } catch {
+        consecutiveErrors += 1;
         setTableFeedback(t("errNetwork"), "error");
+        if (consecutiveErrors >= 3) stopTablePolling();
       }
     }
 

@@ -813,7 +813,8 @@
       }
       tbody.innerHTML = filtered.map((t) => {
         const variant = String(t.variant || "texas").toLowerCase();
-        const targetPage = GAME_ROUTES[variant] || "/texas.html";
+        const targetPage = GAME_ROUTES[variant] || "/table.html";
+        const sep = targetPage.includes("?") ? "&" : "?";
         const seatsText = `${t.playerCount ?? t.players_count ?? 0}/${t.maxSeats ?? t.max_seats ?? 6}`;
         const buyInText = Number(t.buyIn ?? t.buy_in ?? 0).toLocaleString(
           lobbyLang === "tr" ? "tr-TR" : "en-US"
@@ -830,7 +831,7 @@
             <td>${seatsText}</td>
             <td>
               <div class="action-group">
-                <button type="button" onclick="window.location.href='${targetPage}?tableId=${encodeURIComponent(t.id)}'">
+                <button type="button" onclick="window.location.href='${targetPage}${sep}tableId=${encodeURIComponent(t.id)}'">
                   ${tLobby("joinTable")}
                 </button>
                 ${closeBtnHtml}
