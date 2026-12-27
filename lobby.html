@@ -55,6 +55,7 @@
       align-items: center;
       gap: 12px;
       font-size: 0.92rem;
+      flex-wrap: wrap;
     }
 
     .lang-bar {
@@ -666,15 +667,14 @@
       set("profileContent", "profileLoading");
 
       const usernameEl = document.getElementById("usernameLabel");
-      if (usernameEl && (!usernameEl.dataset.loaded || usernameEl.dataset.loaded === "0")) {
+      if (usernameEl && usernameEl.dataset.loaded !== "1") {
         usernameEl.textContent = tLobby("guest");
       }
       const balanceEl = document.getElementById("balanceLabel");
-      if (balanceEl && (!balanceEl.dataset.loaded || balanceEl.dataset.loaded === "0")) {
+      if (balanceEl && balanceEl.dataset.loaded !== "1") {
         balanceEl.textContent = `0 ${tLobby("chipsUnit")}`;
       }
 
-      // Tablo başlıkları ve buton metinlerini yeniden uygula
       applyTableRowsLanguage();
     }
 
@@ -740,11 +740,12 @@
         usernameEl.textContent = username;
         usernameEl.dataset.loaded = "1";
         const balanceEl = document.getElementById("balanceLabel");
-        balanceEl.textContent = `${chips.toLocaleString(lobbyLang === "tr" ? "tr-TR" : "en-US")} ${tLobby("chipsUnit")}`;
+        const chipsText = chips.toLocaleString(lobbyLang === "tr" ? "tr-TR" : "en-US");
+        balanceEl.textContent = `${chipsText} ${tLobby("chipsUnit")}`;
         balanceEl.dataset.loaded = "1";
         document.getElementById("profileContent").textContent = tLobby("profileLine", {
           username,
-          chips: chips.toLocaleString(lobbyLang === "tr" ? "tr-TR" : "en-US"),
+          chips: chipsText,
         });
       } catch (_) {}
     }
@@ -817,4 +818,47 @@
       e.preventDefault();
       const variant = document.getElementById("tableVariant").value;
       const buyIn = Number(document.getElementById("tableBuyIn").value);
-      const maxSeats = Number
+      const maxSeats = Number(document.getElementById("tableMaxSeats").value);
+
+      try {
+        const res = await fetch("/api/poker/tables", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...getAuthHeaders(),
+          },
+          credentials: "include",
+          body: JSON.stringify({ variant, buyIn, maxSeats }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setStatus(data.error || tLobby("createTableError"), true);
+          return;
+        }
+        const tableId = data.table?.id ?? data.id;
+        const page = GAME_ROUTES[variant] || "/texas.html";
+        window.location.href = tableId ? `${page}?tableId=${encodeURIComponent(tableId)}` : page;
+      } catch (err) {
+        setStatus(tLobby("connectionError", { msg: err.message }), true);
+      }
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", async () => {
+      await Promise.all([loadMe(), loadTables()]);
+      setStatus(tLobby("lobbyRefreshed"));
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      localStorage.removeItem("token");
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
+      window.location.href = "/index.html";
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      setLobbyLang(resolveInitialLang());
+      loadMe();
+      loadTables();
+    });
+  </script>
+</body>
+</html>
