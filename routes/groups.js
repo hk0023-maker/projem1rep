@@ -1,3 +1,4 @@
+cat > routes/groups.js << 'EOF'
 const express = require('express');
 const { query } = require('../db');
 const { requireAuth } = require('../middleware/auth');
@@ -6,7 +7,6 @@ const { validate } = require('../middleware/validate');
 const router = express.Router();
 router.use(requireAuth);
 
-// GET /api/groups  → üye olduğum gruplar + bana gelen davetler
 router.get('/', async (req, res) => {
   const me = req.user.sub;
   const groups = await query(
@@ -31,7 +31,6 @@ router.get('/', async (req, res) => {
   res.json({ groups: groups.rows, invitations: invitations.rows });
 });
 
-// POST /api/groups  { name }
 router.post('/', validate('groupCreate'), async (req, res) => {
   const me = req.user.sub;
   const { name } = req.body;
@@ -52,7 +51,6 @@ router.post('/', validate('groupCreate'), async (req, res) => {
   }
 });
 
-// GET /api/groups/:id  → detay + üyeler
 router.get('/:id', async (req, res) => {
   const me = req.user.sub;
   const groupId = req.params.id;
@@ -75,29 +73,21 @@ router.get('/:id', async (req, res) => {
   res.json({ group: group.rows[0], members: members.rows, my_role: member.rows[0].role });
 });
 
-// POST /api/groups/invite  { group_id, invitee_id }
 router.post('/invite', validate('groupInvite'), async (req, res) => {
   const me = req.user.sub;
   const { group_id, invitee_id } = req.body;
   try {
-    // ben owner mıyım?
-    const owner = await query(
-      `SELECT 1 FROM groups WHERE id=$1 AND owner_id=$2`,
-      [group_id, me]
-    );
+    const owner = await query('SELECT 1 FROM groups WHERE id=$1 AND owner_id=$2', [group_id, me]);
     if (owner.rowCount === 0) return res.status(403).json({ error: 'forbidden' });
 
-    // davet edilen benim arkadaşım mı?
     const friendship = await query(
       `SELECT 1 FROM friendships
        WHERE status='accepted'
-         AND ((requester_id=$1 AND addressee_id=$2)
-           OR (requester_id=$2 AND addressee_id=$1))`,
+         AND ((requester_id=$1 AND addressee_id=$2) OR (requester_id=$2 AND addressee_id=$1))`,
       [me, invitee_id]
     );
     if (friendship.rowCount === 0) return res.status(400).json({ error: 'not_friends' });
 
-    // zaten üye mi?
     const member = await query(
       'SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2',
       [group_id, invitee_id]
@@ -118,7 +108,6 @@ router.post('/invite', validate('groupInvite'), async (req, res) => {
   }
 });
 
-// POST /api/groups/invitation/action  { id, action: 'accept'|'reject' }
 router.post('/invitation/action', validate('groupAction'), async (req, res) => {
   const me = req.user.sub;
   const { id, action } = req.body;
@@ -137,7 +126,7 @@ router.post('/invitation/action', validate('groupAction'), async (req, res) => {
         [groupId, me]
       );
     }
-    await query(`UPDATE group_invitations SET status=$1 WHERE id=$2`,
+    await query('UPDATE group_invitations SET status=$1 WHERE id=$2',
       [action === 'accept' ? 'accepted' : 'rejected', id]);
     res.json({ ok: true });
   } catch (err) {
@@ -146,7 +135,6 @@ router.post('/invitation/action', validate('groupAction'), async (req, res) => {
   }
 });
 
-// DELETE /api/groups/:id  → owner grubu siler
 router.delete('/:id', async (req, res) => {
   const me = req.user.sub;
   const { rowCount } = await query(
@@ -157,13 +145,14 @@ router.delete('/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-// POST /api/groups/:id/leave  → üye gruptan ayrılır
 router.post('/:id/leave', async (req, res) => {
   const me = req.user.sub;
   const { rowCount } = await query(
-    `DELETE FROM group_members
-     WHERE group_id=$1 AND user_id=$2 AND role='member'`,
+    `DELETE FROM group_members WHERE group_id=$1 AND user_id=$2 AND role='member'`,
     [req.params.id, me]
   );
   if (rowCount === 0) return res.status(403).json({ error: 'forbidden' });
-  res
+  res.json({ ok: true });
+});
+
+module.exports = router;

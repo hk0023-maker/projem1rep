@@ -11,15 +11,15 @@
   <h1 data-i18n="lobby_title">Lobi</h1>
   <div class="topbar-right">
     <span id="whoami"></span>
-    <select data-locale-select aria-label="Language">
-      <option value="tr">Türkçe</option>
-      <option value="en">English</option>
-      <option value="de">Deutsch</option>
-      <option value="it">Italiano</option>
-      <option value="pt">Português</option>
-      <option value="fr">Français</option>
-      <option value="es">Español</option>
-    </select>
+    <div class="lang-bar" role="group" aria-label="Language">
+      <button type="button" class="lang-btn" data-locale-btn="tr">TR</button>
+      <button type="button" class="lang-btn" data-locale-btn="en">EN</button>
+      <button type="button" class="lang-btn" data-locale-btn="de">DE</button>
+      <button type="button" class="lang-btn" data-locale-btn="it">IT</button>
+      <button type="button" class="lang-btn" data-locale-btn="pt">PT</button>
+      <button type="button" class="lang-btn" data-locale-btn="fr">FR</button>
+      <button type="button" class="lang-btn" data-locale-btn="es">ES</button>
+    </div>
     <button id="logout-btn" data-i18n="btn_logout">Çıkış</button>
   </div>
 </header>
@@ -31,12 +31,10 @@
 </nav>
 
 <main class="lobby-content">
-  <!-- BOŞ ALAN -->
   <section id="tab-empty" class="panel">
     <p class="muted" data-i18n="empty_hint">Bu alan şimdilik boş.</p>
   </section>
 
-  <!-- SOSYAL -->
   <section id="tab-social" class="panel hidden">
     <div class="grid">
       <div class="card">
@@ -83,7 +81,6 @@
     </div>
   </section>
 
-  <!-- PROFİL -->
   <section id="tab-profile" class="panel hidden">
     <div class="card">
       <h3 data-i18n="profile_info">Profil Bilgileri</h3>

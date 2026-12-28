@@ -42,15 +42,31 @@ function applyTranslations() {
   document.querySelectorAll('[data-i18n-title]').forEach((el) => {
     el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
   });
+  // Aktif dil butonunu işaretle
+  document.querySelectorAll('[data-locale-btn]').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-locale-btn') === currentLocale);
+  });
 }
 
 function initLocaleSelector(onChange) {
+  // <select> desteği
   document.querySelectorAll('[data-locale-select]').forEach((el) => {
     if (el.dataset.bound) return;
     el.dataset.bound = '1';
     el.addEventListener('change', async (e) => {
       await loadLocale(e.target.value);
       if (onChange) onChange(e.target.value);
+    });
+  });
+  // Buton barı desteği
+  document.querySelectorAll('[data-locale-btn]').forEach((btn) => {
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', async () => {
+      const code = btn.getAttribute('data-locale-btn');
+      if (code === currentLocale) return;
+      await loadLocale(code);
+      if (onChange) onChange(code);
     });
   });
 }
