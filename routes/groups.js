@@ -1,4 +1,3 @@
-cat > routes/groups.js << 'EOF'
 const express = require('express');
 const { query } = require('../db');
 const { requireAuth } = require('../middleware/auth');
