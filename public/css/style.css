@@ -134,10 +134,20 @@ button, input, select { font: inherit; }
   font-size: .9rem;
 }
 .form.inline {
-  flex-direction: row; gap: .5rem; align-items: stretch;
+  flex-direction: row;
+  gap: .5rem;
+  align-items: center;
 }
-.form.inline input { flex: 1; }
-
+.form.inline input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.form.inline button.primary {
+  width: auto;
+  flex: 0 0 auto;
+  margin-top: 0;
+  white-space: nowrap;
+}
 /* Butonlar */
 button.primary {
   width: 100%;
