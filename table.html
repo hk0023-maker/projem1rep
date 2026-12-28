@@ -121,6 +121,15 @@
       border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 7px;
     }
 
+    .seat-card.empty-seat {
+      border-style: dashed;
+      border-color: rgba(255, 255, 255, 0.18);
+      background: rgba(11, 18, 36, 0.55);
+      opacity: 0.78;
+      justify-content: center;
+      min-height: 112px;
+    }
+
     .seat-card.active-turn { border-color: #fde047; box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.45); }
     .seat-card.st-invited { border-style: dashed; opacity: 0.85; }
     .seat-card.st-cancelled, .seat-card.st-left { opacity: 0.42; }
@@ -254,6 +263,11 @@
     let userModifiedRaise = false;
     let lastDefaultRaiseStep = null;
 
+    let pollTimer = null;
+    let consecutiveErrors = 0;
+    let inviteAcceptAttempted = false;
+    let inviteAcceptInFlight = false;
+
     function getPokerHeaders() {
       const headers = { "Content-Type": "application/json" };
       const token = localStorage.getItem("token");
@@ -372,6 +386,18 @@
       return persistentRaiseInput;
     }
 
+    function stopTablePolling() {
+      if (pollTimer !== null) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    function startTablePolling() {
+      stopTablePolling();
+      pollTimer = setInterval(loadTableState, 2500);
+    }
+
     document.getElementById("backLobbyBtn").addEventListener("click", () => {
       stopTablePolling();
       window.location.href = "/lobby.html";
@@ -438,6 +464,50 @@
       return t("deckExcluded", { list: excluded.join(", ") });
     }
 
+    async function acceptInviteOrJoin(tbl) {
+      if (!tbl || inviteAcceptInFlight) return false;
+      inviteAcceptInFlight = true;
+      try {
+        const payload = JSON.stringify({ email: myEmail, tableId: tbl.id });
+        let res = await fetch("/api/poker/accept", {
+          method: "POST",
+          credentials: "include",
+          headers: getPokerHeaders(),
+          body: payload,
+        });
+        if (res.status === 404 || res.status === 405) {
+          res = await fetch("/api/poker/join", {
+            method: "POST",
+            credentials: "include",
+            headers: getPokerHeaders(),
+            body: payload,
+          });
+        }
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok !== false) {
+          setTableFeedback(data.message || "Masaya katılım sağlandı.", "success");
+          return true;
+        }
+      } catch (_) {} finally {
+        inviteAcceptInFlight = false;
+      }
+      return false;
+    }
+
+    async function tryAcceptInviteIfNeeded(tbl) {
+      if (inviteAcceptAttempted || !tbl || !Array.isArray(tbl.players)) return false;
+      const meRow = tbl.players.find(
+        (p) =>
+          (myId && Number(p.user_id) === myId) ||
+          (myEmail && String(p.email || "").toLowerCase() === myEmail.toLowerCase())
+      );
+      if (meRow && meRow.status === "joined") return false;
+      if (tbl.status === "finished" || tbl.status === "closed") return false;
+
+      inviteAcceptAttempted = true;
+      return await acceptInviteOrJoin(tbl);
+    }
+
     function renderTable(tbl) {
       window.__lastTableData = tbl;
       const isZ = tbl.game_type === "zpoker";
@@ -446,6 +516,16 @@
       const isClosedDrawPhase =
         isZ && tbl.status === "in_progress" && tbl.dealing_step === "drawing_closed";
       const dealerName = tbl.current_dealer_display || tbl.current_dealer_email || tbl.owner_email || "-";
+
+      const players = Array.isArray(tbl.players) ? tbl.players : [];
+      const joinedPlayers = players.filter((p) => p.status === "joined");
+      const invitedPlayers = players.filter((p) => p.status === "invited");
+      const joinedNames = joinedPlayers.map((p) => labelOfPlayer(p));
+      const invitedNames = invitedPlayers.map((p) => labelOfPlayer(p));
+
+      const inviteSummary =
+        `Kabul eden: ${joinedNames.length ? joinedNames.join(", ") : "-"}` +
+        (invitedNames.length ? ` · Beklenen: ${invitedNames.join(", ")}` : "");
 
       if (tbl.current_turn_user_id !== myId || !isClosedDrawPhase) {
         selectedDropIndices.clear();
@@ -457,10 +537,10 @@
         : t("modeTexas", { chips: tbl.starting_chips || 1000 });
       document.getElementById("deckInfoPill").textContent = formatDeckSummary(tbl.deck_config);
       document.getElementById("dealerStatusPill").textContent = t("dealerDealing", { name: dealerName });
-      document.getElementById("tableCapacityPill").textContent = t("acceptedSeats", {
-        accepted: tbl.accepted_count,
+      document.getElementById("tableCapacityPill").textContent = `${t("acceptedSeats", {
+        accepted: tbl.accepted_count ?? joinedPlayers.length,
         max: tbl.max_seats,
-      });
+      })} · ${inviteSummary}`;
       document.getElementById("handNumberPill").textContent = `${t("handPrefix")} #${tbl.hand_number || 0}`;
       document.getElementById("potAmount").textContent = `${tbl.pot} ${t("chipsUnit")}`;
 
@@ -469,7 +549,7 @@
           ? `${tbl.current_round.toUpperCase()} (${t("betLabel")}: ${tbl.current_bet})`
           : t("waiting");
 
-      const turnPlayerObj = tbl.players.find((p) => p.user_id === tbl.current_turn_user_id);
+      const turnPlayerObj = players.find((p) => p.user_id === tbl.current_turn_user_id);
       document.getElementById("turnPlayer").textContent =
         tbl.status === "in_progress" &&
         (tbl.dealing_step === "betting" || tbl.dealing_step === "drawing_closed") &&
@@ -480,8 +560,8 @@
       const bannerEl = document.getElementById("handSummaryBanner");
       bannerEl.style.display = "block";
       bannerEl.textContent = tbl.last_hand_summary
-        ? `${tbl.last_hand_summary} · ${t("nextDealerPrefix")}: ${t("dealerDealing", { name: dealerName })}`
-        : t("dealerDealing", { name: dealerName });
+        ? `${tbl.last_hand_summary} · ${inviteSummary} · ${t("nextDealerPrefix")}: ${t("dealerDealing", { name: dealerName })}`
+        : `${inviteSummary} · ${t("dealerDealing", { name: dealerName })}`;
 
       const commEl = document.getElementById("communityCards");
       commEl.innerHTML = "";
@@ -507,7 +587,7 @@
       const seatsGrid = document.getElementById("seatsGrid");
       seatsGrid.innerHTML = "";
 
-      tbl.players.forEach((p) => {
+      players.forEach((p) => {
         const card = document.createElement("div");
         const isTurn =
           tbl.status === "in_progress" &&
@@ -533,7 +613,7 @@
         st.textContent =
           p.status === "joined"
             ? p.folded ? t("stFold") : p.all_in ? t("stAllIn") : t("stJoined")
-            : p.status === "invited" ? t("stInvited")
+            : p.status === "invited" ? `${t("stInvited")} (Bekleniyor)`
             : p.status === "left" ? t("stLeft") : t("stCancelled");
 
         top.append(identity, st);
@@ -585,7 +665,26 @@
         seatsGrid.appendChild(card);
       });
 
-      const mePlayer = tbl.players.find((p) => p.user_id === myId);
+      const maxSeats = Number(tbl.max_seats || players.length || 0);
+      const emptySeatsCount = Math.max(0, maxSeats - players.length);
+      for (let i = 0; i < emptySeatsCount; i++) {
+        const emptyCard = document.createElement("div");
+        emptyCard.className = "seat-card empty-seat";
+        emptyCard.innerHTML = `
+          <div class="seat-header">
+            <span class="seat-email">Koltuk boş</span>
+            <span class="seat-status st-invited">Davet bekleniyor</span>
+          </div>
+          <div style="font-size:0.82rem;color:var(--muted);">Oyuncu katılımı bekleniyor</div>
+        `;
+        seatsGrid.appendChild(emptyCard);
+      }
+
+      const mePlayer = players.find(
+        (p) =>
+          (myId && Number(p.user_id) === myId) ||
+          (myEmail && String(p.email || "").toLowerCase() === myEmail.toLowerCase())
+      );
       const hintParts = [];
       if (mePlayer?.hand_rank_label) hintParts.push(t("myHandHint", { label: mePlayer.hand_rank_label }));
       if (isClosedDrawPhase && tbl.current_turn_user_id === myId) {
@@ -595,6 +694,18 @@
 
       const panel = document.getElementById("ownerAndTurnActions");
       panel.innerHTML = "";
+
+      if ((!mePlayer || mePlayer.status !== "joined") && tbl.status !== "finished" && tbl.status !== "closed") {
+        const acceptBtn = document.createElement("button");
+        acceptBtn.type = "button";
+        acceptBtn.className = "btn btn-start";
+        acceptBtn.textContent = mePlayer?.status === "invited" ? "Daveti Kabul Et" : "Masaya Otur";
+        acceptBtn.addEventListener("click", async () => {
+          const ok = await acceptInviteOrJoin(tbl);
+          if (ok) await loadTableState();
+        });
+        panel.appendChild(acceptBtn);
+      }
 
       const canDealNow =
         Number(tbl.hand_number || 0) === 0 ? tbl.is_owner : tbl.is_current_dealer;
@@ -668,7 +779,7 @@
         const defaultStep = isZ ? 10 : Number(tbl.min_raise || 20);
         const highestActiveBet = Math.max(
           Number(tbl.current_bet || 0),
-          ...tbl.players.filter((pl) => pl.status === "joined" && !pl.folded).map((pl) => Number(pl.current_bet || 0))
+          ...players.filter((pl) => pl.status === "joined" && !pl.folded).map((pl) => Number(pl.current_bet || 0))
         );
         const toCall = Math.max(0, highestActiveBet - Number(mePlayer.current_bet || 0));
 
@@ -746,22 +857,7 @@
       await loadTableState();
     }
 
-    let pollTimer = null;
-    let consecutiveErrors = 0;
-
-    function stopTablePolling() {
-      if (pollTimer !== null) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
-    }
-
-    function startTablePolling() {
-      stopTablePolling();
-      pollTimer = setInterval(loadTableState, 2500);
-    }
-
-    async function loadTableState() {
+    async function loadTableState(isRetryAfterJoin = false) {
       try {
         const headers = {};
         const token = localStorage.getItem("token");
@@ -787,7 +883,17 @@
         }
 
         consecutiveErrors = 0;
-        renderTable(data.table);
+        const tbl = data.table;
+
+        if (!isRetryAfterJoin) {
+          const joined = await tryAcceptInviteIfNeeded(tbl);
+          if (joined) {
+            await loadTableState(true);
+            return;
+          }
+        }
+
+        renderTable(tbl);
       } catch {
         consecutiveErrors += 1;
         setTableFeedback(t("errNetwork"), "error");
