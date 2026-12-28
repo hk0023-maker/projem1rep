@@ -25,16 +25,76 @@
 </header>
 
 <nav class="tabs main-tabs" role="tablist">
-  <button class="tab active" data-tab="empty" data-i18n="tab_empty">Boş Alan</button>
+  <button class="tab active" data-tab="tables" data-i18n="tab_tables">Masalar</button>
   <button class="tab" data-tab="social" data-i18n="tab_social">Sosyal</button>
   <button class="tab" data-tab="profile" data-i18n="tab_profile">Profil</button>
 </nav>
 
 <main class="lobby-content">
-  <section id="tab-empty" class="panel">
-    <p class="muted" data-i18n="empty_hint">Bu alan şimdilik boş.</p>
+
+  <!-- ============ MASALAR ============ -->
+  <section id="tab-tables" class="panel">
+    <div class="game-grid">
+      <button id="btn-texas" class="game-card" type="button">
+        <div class="game-card-title">Texas Hold'em</div>
+        <div class="game-card-sub" data-i18n="tables_texas_sub">Masa oluştur veya açık masaya katıl</div>
+      </button>
+    </div>
+
+    <!-- Masa oluşturma formu -->
+    <div id="table-create-panel" class="card hidden" style="margin-top:1rem;max-width:none">
+      <h3 data-i18n="tables_create">Masa Oluştur</h3>
+      <form id="table-create-form" class="form">
+        <label>
+          <span data-i18n="tables_name">Masa Adı (opsiyonel)</span>
+          <input type="text" name="name" maxlength="64"
+                 data-i18n-placeholder="tables_name_ph"
+                 placeholder="Boş bırakılırsa otomatik">
+        </label>
+        <label>
+          <span data-i18n="tables_capacity">Kapasite</span>
+          <select name="capacity" required>
+            <option value="1" data-i18n="tables_cap_solo">Solo (Kasaya karşı)</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+          </select>
+        </label>
+        <label>
+          <span data-i18n="tables_chips">Başlangıç Chip</span>
+          <input type="number" name="start_chips" value="1000" min="1" max="1000000">
+        </label>
+        <div id="invite-friends-wrap" class="form">
+          <span data-i18n="tables_invite_friends">Arkadaşlarını davet et (opsiyonel)</span>
+          <div id="invite-friends-list" class="invite-list"></div>
+        </div>
+        <button type="submit" class="primary" data-i18n="btn_create">Oluştur</button>
+        <p class="error" id="table-create-error"></p>
+      </form>
+    </div>
+
+    <!-- Masalar 3 frame -->
+    <div class="grid" style="margin-top:1rem">
+      <div class="card">
+        <h3 data-i18n="tables_my">Masadayım</h3>
+        <div id="my-table-box"><p class="muted" data-i18n="list_empty">Kayıt yok.</p></div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="tables_invitations">Davet Edildiğin Masalar</h3>
+        <ul id="table-invitations-list" class="list"></ul>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="tables_open">Açık Masalar</h3>
+        <ul id="open-tables-list" class="list"></ul>
+      </div>
+    </div>
   </section>
 
+  <!-- ============ SOSYAL ============ -->
   <section id="tab-social" class="panel hidden">
     <div class="grid">
       <div class="card">
@@ -81,11 +141,13 @@
     </div>
   </section>
 
+  <!-- ============ PROFİL ============ -->
   <section id="tab-profile" class="panel hidden">
     <div class="card">
       <h3 data-i18n="profile_info">Profil Bilgileri</h3>
       <p><strong data-i18n="field_email">E-posta</strong>: <span id="p-email"></span></p>
       <p><strong data-i18n="field_nickname">Takma Ad</strong>: <span id="p-nickname"></span></p>
+      <p><strong data-i18n="tables_my_chips">Chip Bakiyem</strong>: <span id="p-chips"></span></p>
     </div>
 
     <div class="card">
@@ -115,6 +177,7 @@
       <button id="delete-account-btn" class="danger" data-i18n="btn_delete_account">Hesabımı Sil</button>
     </div>
   </section>
+
 </main>
 
 <script src="/js/i18n.js"></script>

@@ -249,3 +249,58 @@ button:hover { background: #1f2937; }
   .topbar { flex-direction: column; align-items: flex-start; gap: .5rem; }
   .topbar-right { width: 100%; }
 }
+/* ---------- Masalar sekmesi ---------- */
+.game-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+}
+.game-card {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  padding: 1.5rem;
+  cursor: pointer;
+  text-align: center;
+  color: var(--text);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.game-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(34, 211, 238, 0.18);
+}
+.game-card-title {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--accent);
+  margin-bottom: .35rem;
+}
+.game-card-sub {
+  font-size: .9rem;
+  color: var(--muted);
+}
+
+.invite-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-top: .35rem;
+}
+.invite-list .checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: .4rem;
+  font-size: .9rem;
+  cursor: pointer;
+}
+
+#table-create-form select {
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 14px;
+}
+#table-create-form select:focus { border-color: var(--accent); outline: none; }

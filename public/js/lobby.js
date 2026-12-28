@@ -1,7 +1,10 @@
 (function () {
   let me = null;
   let friendsCache = [];
+  let wsConn = null;
+  let wsRetryTimer = null;
 
+  // ---------- BOOT ----------
   async function boot() {
     await i18n.initI18n();
     i18n.initLocaleSelector(async (newLocale) => {
@@ -21,25 +24,31 @@
     document.getElementById('whoami').textContent = `@${me.nickname}`;
     document.getElementById('p-email').textContent = me.email;
     document.getElementById('p-nickname').textContent = me.nickname;
+    const chipsEl = document.getElementById('p-chips');
+    if (chipsEl) chipsEl.textContent = me.chips ?? '—';
     document.getElementById('profile-form').nickname.value = me.nickname;
 
     bindTabs();
     bindActions();
+    initTablesUi();
+    initWs();
     await refreshAll();
   }
 
+  // ---------- TABS ----------
   function bindTabs() {
     document.querySelectorAll('.main-tabs .tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('.main-tabs .tab').forEach((t) => t.classList.remove('active'));
         tab.classList.add('active');
-        ['empty', 'social', 'profile'].forEach((id) => {
+        ['tables', 'social', 'profile'].forEach((id) => {
           document.getElementById('tab-' + id).classList.toggle('hidden', id !== tab.dataset.tab);
         });
       });
     });
   }
 
+  // ---------- ACTIONS (mevcut) ----------
   function bindActions() {
     document.getElementById('logout-btn').addEventListener('click', async () => {
       await api('/auth/logout', { method: 'POST' }).catch(() => {});
@@ -112,13 +121,16 @@
     });
   }
 
+  // ---------- REFRESH ALL ----------
   async function refreshAll() {
-    await Promise.all([refreshFriends(), refreshGroups()]);
+    await Promise.all([refreshFriends(), refreshGroups(), refreshTables()]);
   }
 
+  // ---------- FRIENDS ----------
   async function refreshFriends() {
     const data = await api('/friends');
     friendsCache = data.friends;
+
     renderList('incoming-list', data.incoming, (u) => ({
       text: `${u.nickname} (${u.email})`,
       buttons: [
@@ -136,6 +148,8 @@
         { label: i18n.t('btn_remove'), cls: '', fn: () => friendRemove(u.id) },
       ],
     }));
+
+    renderInviteCheckboxes(friendsCache);
   }
 
   async function friendAction(id, action) {
@@ -157,6 +171,7 @@
     }
   }
 
+  // ---------- GROUPS ----------
   async function refreshGroups() {
     const data = await api('/groups');
     renderList('groups-list', data.groups, (g) => ({
@@ -234,8 +249,191 @@
     }
   }
 
+  // ---------- TABLES ----------
+  function initTablesUi() {
+    const texasBtn = document.getElementById('btn-texas');
+    if (texasBtn) {
+      texasBtn.addEventListener('click', () => {
+        document.getElementById('table-create-panel').classList.toggle('hidden');
+      });
+    }
+
+    const capSelect = document.querySelector('#table-create-form select[name=capacity]');
+    if (capSelect) {
+      capSelect.addEventListener('change', (e) => {
+        const isSolo = e.target.value === '1';
+        document.getElementById('invite-friends-wrap').classList.toggle('hidden', isSolo);
+      });
+    }
+
+    const form = document.getElementById('table-create-form');
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const capacity = Number(fd.get('capacity'));
+        const invitees = Array.from(
+          form.querySelectorAll('#invite-friends-list input[type=checkbox]:checked')
+        ).map((c) => c.value);
+        const errEl = document.getElementById('table-create-error');
+        errEl.textContent = '';
+        const isSolo = capacity === 1;
+
+        try {
+          const { table } = await api('/tables', {
+            method: 'POST',
+            body: {
+              name: (fd.get('name') || '').trim() || undefined,
+              capacity,
+              is_solo: isSolo,
+              start_chips: Number(fd.get('start_chips')) || 1000,
+              invitee_ids: isSolo ? [] : invitees,
+            },
+          });
+          window.location.href = `/table.html?id=${table.id}`;
+        } catch (err) {
+          errEl.textContent = i18n.t('err_' + (err.message || 'request_failed'));
+        }
+      });
+    }
+  }
+
+  function renderInviteCheckboxes(friends) {
+    const wrap = document.getElementById('invite-friends-list');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    if (!friends || friends.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = i18n.t('groups_no_friends');
+      wrap.appendChild(p);
+      return;
+    }
+    friends.forEach((f) => {
+      const label = document.createElement('label');
+      label.className = 'checkbox';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = f.id;
+      const span = document.createElement('span');
+      span.textContent = f.nickname;
+      label.appendChild(cb);
+      label.appendChild(span);
+      wrap.appendChild(label);
+    });
+  }
+
+  async function refreshTables() {
+    let data;
+    try {
+      data = await api('/tables');
+    } catch (err) {
+      console.error('tables refresh', err);
+      return;
+    }
+
+    // Masadayım
+    const myBox = document.getElementById('my-table-box');
+    if (myBox) {
+      myBox.innerHTML = '';
+      if (data.myTable) {
+        const t = data.myTable;
+        const div = document.createElement('div');
+        const nameP = document.createElement('p');
+        nameP.innerHTML = `<strong>${escapeHtml(t.name)}</strong>`;
+        div.appendChild(nameP);
+        const metaP = document.createElement('p');
+        metaP.className = 'muted';
+        metaP.textContent = `${t.capacity} kişilik · ${t.start_chips} chip`;
+        div.appendChild(metaP);
+        const btn = document.createElement('button');
+        btn.className = 'primary';
+        btn.textContent = i18n.t('tables_enter');
+        btn.addEventListener('click', () => {
+          window.location.href = `/table.html?id=${t.id}`;
+        });
+        div.appendChild(btn);
+        myBox.appendChild(div);
+      } else {
+        const p = document.createElement('p');
+        p.className = 'muted';
+        p.textContent = i18n.t('list_empty');
+        myBox.appendChild(p);
+      }
+    }
+
+    // Davetler
+    renderList('table-invitations-list', data.invitations, (inv) => ({
+      text: `${inv.table_name} — @${inv.inviter_nickname} (${inv.capacity} kişilik, ${inv.start_chips} chip)`,
+      buttons: [
+        { label: i18n.t('btn_accept'), cls: 'primary',
+          fn: () => tableInvitationAction(inv.id, 'accept') },
+        { label: i18n.t('btn_reject'), cls: '',
+          fn: () => tableInvitationAction(inv.id, 'reject') },
+      ],
+    }));
+
+    // Açık masalar
+    renderList('open-tables-list', data.openTables, (t) => ({
+      text: `${t.name} — @${t.owner_nickname} (${t.occupied + t.reserved}/${t.capacity}, ${t.openSeats} boş)`,
+      buttons: t.openSeats > 0
+        ? [{ label: i18n.t('tables_join'), cls: 'primary', fn: () => joinTable(t.id) }]
+        : [],
+    }));
+  }
+
+  async function tableInvitationAction(id, action) {
+    try {
+      const res = await api('/tables/invitation/action', {
+        method: 'POST',
+        body: { id, action },
+      });
+      if (action === 'accept' && res.table_id) {
+        window.location.href = `/table.html?id=${res.table_id}`;
+        return;
+      }
+      await refreshTables();
+    } catch (err) {
+      alert(i18n.t('err_' + (err.message || 'request_failed')));
+    }
+  }
+
+  async function joinTable(id) {
+    try {
+      await api(`/tables/${id}/join`, { method: 'POST' });
+      window.location.href = `/table.html?id=${id}`;
+    } catch (err) {
+      alert(i18n.t('err_' + (err.message || 'request_failed')));
+    }
+  }
+
+  // ---------- WEBSOCKET ----------
+  function initWs() {
+    try {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      wsConn = new WebSocket(`${proto}://${location.host}/api/ws`);
+      wsConn.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'tables_changed') {
+            refreshTables();
+          }
+        } catch { /* ignore */ }
+      };
+      wsConn.onclose = () => {
+        if (wsRetryTimer) clearTimeout(wsRetryTimer);
+        wsRetryTimer = setTimeout(initWs, 3000);
+      };
+      wsConn.onerror = () => {
+        try { wsConn.close(); } catch { /* ignore */ }
+      };
+    } catch { /* ignore */ }
+  }
+
+  // ---------- RENDER HELPER ----------
   function renderList(elId, items, mapFn) {
     const el = document.getElementById(elId);
+    if (!el) return;
     el.innerHTML = '';
     if (!items || items.length === 0) {
       const li = document.createElement('li');
@@ -264,6 +462,12 @@
       }
       el.appendChild(li);
     });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[c]);
   }
 
   document.addEventListener('DOMContentLoaded', boot);

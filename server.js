@@ -9,6 +9,10 @@ const friendRoutes = require('./routes/friends');
 const groupRoutes = require('./routes/groups');
 const { apiLimiter, authLimiter } = require('./middleware/rateLimit');
 
+const http = require('http');
+const { initWs } = require('./ws');
+const tableRoutes = require('./routes/tables');
+
 const app = express();
 
 app.set('trust proxy', 1);
@@ -54,6 +58,8 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 
+app.use('/api/tables', tableRoutes);
+
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   console.error('[server]', err);
@@ -62,6 +68,8 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = Number(process.env.PORT) || 4000;
-app.listen(PORT, '127.0.0.1', () => {
+const server = http.createServer(app);
+initWs(server);
+server.listen(PORT, '127.0.0.1', () => {
   console.log(`[server] listening on 127.0.0.1:${PORT}`);
 });
