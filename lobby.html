@@ -346,63 +346,63 @@
       <div id="socialContent" class="muted">Henüz veri yok.</div>
     </section>
 
-    <section id="sectionProfile" class="panel hidden">
+        <section id="sectionProfile" class="panel hidden">
       <h2 id="profileTitle">Profil</h2>
       <div id="profileContent" class="muted">Yükleniyor...</div>
-     </section>
+    </section>
 
-    <section id="gameConfigFrame" class="config-frame hidden" style="display: none;" aria-live="polite">
+    <section id="gameConfigFrame" class="config-frame hidden" aria-live="polite">
       <div class="config-header">
         <h3 id="configTitle">Texas Hold'em — Masa Ayarları</h3>
         <button type="button" onclick="closeGameConfig()">Kapat</button>
       </div>
+
+      <form id="gameConfigForm" onsubmit="submitGameConfig(event)">
+        <div class="field">
+          <label for="cfgTitle">Masa Adı</label>
+          <input id="cfgTitle" type="text" maxlength="60" value="Texas Hold'em Masası" required />
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="cfgSeats">Oyuncu Sayısı</label>
+            <select id="cfgSeats">
+              <option value="2" selected>2 Oyuncu</option>
+              <option value="3">3 Oyuncu</option>
+              <option value="4">4 Oyuncu</option>
+              <option value="5">5 Oyuncu</option>
+              <option value="6">6 Oyuncu</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="cfgChips">Başlangıç Çipi</label>
+            <input id="cfgChips" type="number" min="100" step="50" value="1000" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="cfgInvites">Davet Edilecekler (Virgülle)</label>
+          <input id="cfgInvites" type="text" placeholder="nickname1, mail@ornek.com" />
+        </div>
+
+        <div class="field">
+          <label>Çıkarılacak Kartlar</label>
+          <div class="check-group">
+            <label><input type="checkbox" name="cfgExcludeRank" value="2" /> 2</label>
+            <label><input type="checkbox" name="cfgExcludeRank" value="3" /> 3</label>
+            <label><input type="checkbox" name="cfgExcludeRank" value="4" /> 4</label>
+            <label><input type="checkbox" name="cfgExcludeRank" value="5" /> 5</label>
+          </div>
+        </div>
+
+        <div class="config-actions">
+          <button type="submit" id="btnOpenGame">Oyunu Aç</button>
+          <span id="cfgMsg" class="cfg-msg"></span>
+        </div>
+      </form>
     </section>
 
-    <form id="gameConfigForm" onsubmit="submitGameConfig(event)">
-      <div class="field">
-        <label for="cfgTitle">Masa Adı</label>
-        <input id="cfgTitle" type="text" maxlength="60" value="Texas Hold'em Masası" required />
-      </div>
-
-      <div class="row-2">
-        <div class="field">
-          <label for="cfgSeats">Oyuncu Sayısı</label>
-          <select id="cfgSeats">
-            <option value="2" selected>2 Oyuncu</option>
-            <option value="3">3 Oyuncu</option>
-            <option value="4">4 Oyuncu</option>
-            <option value="5">5 Oyuncu</option>
-            <option value="6">6 Oyuncu</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="cfgChips">Başlangıç Çipi</label>
-          <input id="cfgChips" type="number" min="100" step="50" value="1000" required />
-        </div>
-      </div>
-
-    <div class="field">
-      <label for="cfgInvites">Davet Edilecekler (Virgülle)</label>
-      <input id="cfgInvites" type="text" placeholder="nickname1, mail@ornek.com" />
-    </div>
-
-    <div class="field">
-      <label>Çıkarılacak Kartlar</label>
-      <div class="check-group">
-        <label><input type="checkbox" name="cfgExcludeRank" value="2" /> 2</label>
-        <label><input type="checkbox" name="cfgExcludeRank" value="3" /> 3</label>
-        <label><input type="checkbox" name="cfgExcludeRank" value="4" /> 4</label>
-        <label><input type="checkbox" name="cfgExcludeRank" value="5" /> 5</label>
-      </div>
-    </div>
-
-    <div class="config-actions">
-      <button type="submit" id="btnOpenGame">Oyunu Aç</button>
-      <span id="cfgMsg" class="cfg-msg"></span>
-    </div>
-  </form>
-</section>
 
 </main>
 
