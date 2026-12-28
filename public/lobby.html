@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="lobby_title">Lobi</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <h1 data-i18n="lobby_title">Lobi</h1>
+  <div class="topbar-right">
+    <span id="whoami"></span>
+    <select data-locale-select aria-label="Language">
+      <option value="tr">Türkçe</option>
+      <option value="en">English</option>
+      <option value="de">Deutsch</option>
+      <option value="it">Italiano</option>
+      <option value="pt">Português</option>
+      <option value="fr">Français</option>
+      <option value="es">Español</option>
+    </select>
+    <button id="logout-btn" data-i18n="btn_logout">Çıkış</button>
+  </div>
+</header>
+
+<nav class="tabs main-tabs" role="tablist">
+  <button class="tab active" data-tab="empty" data-i18n="tab_empty">Boş Alan</button>
+  <button class="tab" data-tab="social" data-i18n="tab_social">Sosyal</button>
+  <button class="tab" data-tab="profile" data-i18n="tab_profile">Profil</button>
+</nav>
+
+<main class="lobby-content">
+  <!-- BOŞ ALAN -->
+  <section id="tab-empty" class="panel">
+    <p class="muted" data-i18n="empty_hint">Bu alan şimdilik boş.</p>
+  </section>
+
+  <!-- SOSYAL -->
+  <section id="tab-social" class="panel hidden">
+    <div class="grid">
+      <div class="card">
+        <h3 data-i18n="social_add_friend">Arkadaş Ekle</h3>
+        <form id="friend-add-form" class="form inline">
+          <input type="text" name="identifier" required
+                 data-i18n-placeholder="social_identifier_ph"
+                 placeholder="E-posta veya takma ad">
+          <button type="submit" class="primary" data-i18n="btn_send">Gönder</button>
+        </form>
+        <p class="error" id="friend-add-error"></p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="social_incoming">Gelen İstekler</h3>
+        <ul id="incoming-list" class="list"></ul>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="social_outgoing">Giden İstekler</h3>
+        <ul id="outgoing-list" class="list"></ul>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="social_friends">Arkadaşlarım</h3>
+        <ul id="friends-list" class="list"></ul>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="groups_title">Gruplarım</h3>
+        <form id="group-create-form" class="form inline">
+          <input type="text" name="name" required maxlength="64"
+                 data-i18n-placeholder="groups_name_ph" placeholder="Grup adı">
+          <button type="submit" class="primary" data-i18n="btn_create">Oluştur</button>
+        </form>
+        <p class="error" id="group-create-error"></p>
+        <ul id="groups-list" class="list"></ul>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="groups_invitations">Grup Davetleri</h3>
+        <ul id="group-invitations-list" class="list"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROFİL -->
+  <section id="tab-profile" class="panel hidden">
+    <div class="card">
+      <h3 data-i18n="profile_info">Profil Bilgileri</h3>
+      <p><strong data-i18n="field_email">E-posta</strong>: <span id="p-email"></span></p>
+      <p><strong data-i18n="field_nickname">Takma Ad</strong>: <span id="p-nickname"></span></p>
+    </div>
+
+    <div class="card">
+      <h3 data-i18n="profile_update">Güncelle</h3>
+      <form id="profile-form" class="form">
+        <label>
+          <span data-i18n="field_nickname">Takma Ad</span>
+          <input type="text" name="nickname" maxlength="32">
+        </label>
+        <label>
+          <span data-i18n="field_current_password">Mevcut Şifre</span>
+          <input type="password" name="current_password" autocomplete="current-password">
+        </label>
+        <label>
+          <span data-i18n="field_new_password">Yeni Şifre</span>
+          <input type="password" name="new_password" minlength="6" autocomplete="new-password">
+        </label>
+        <button type="submit" class="primary" data-i18n="btn_save">Kaydet</button>
+        <p class="error" id="profile-error"></p>
+        <p class="success" id="profile-success"></p>
+      </form>
+    </div>
+
+    <div class="card danger-zone">
+      <h3 data-i18n="profile_delete">Hesabı Sil</h3>
+      <p class="muted" data-i18n="profile_delete_warn">Bu işlem geri alınamaz.</p>
+      <button id="delete-account-btn" class="danger" data-i18n="btn_delete_account">Hesabımı Sil</button>
+    </div>
+  </section>
+</main>
+
+<script src="/js/i18n.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/lobby.js"></script>
+</body>
+</html>

@@ -1,2 +1,20 @@
+﻿# Bağımlılıklar
 node_modules/
-package-lock.json
+
+# Ortam değişkenleri (ASLA commit etmeyin)
+.env
+.env.*
+!.env.example
+
+# Loglar
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editör
+.vscode/
+.idea/
+*.swp

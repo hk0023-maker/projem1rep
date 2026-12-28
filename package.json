@@ -1,13 +1,20 @@
 {
-  "name": "projem1-api",
+  "name": "projem",
   "version": "1.0.0",
-  "description": "Projem1 Node.js API with PostgreSQL",
+  "description": "Projem - auth + lobby + social + groups",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "express": "^5.3.0",
-    "pg": "^8.13.0"
+    "argon2": "^0.41.1",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1",
+    "zod": "^3.24.1"
   }
 }

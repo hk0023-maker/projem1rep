@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="app_title">Projem</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<main class="auth-wrap">
+  <header class="auth-header">
+    <h1 data-i18n="app_title">Projem</h1>
+    <select data-locale-select aria-label="Language">
+      <option value="tr">Türkçe</option>
+      <option value="en">English</option>
+      <option value="de">Deutsch</option>
+      <option value="it">Italiano</option>
+      <option value="pt">Português</option>
+      <option value="fr">Français</option>
+      <option value="es">Español</option>
+    </select>
+  </header>
+
+  <section class="card">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="login" data-i18n="tab_login" role="tab">Giriş Yap</button>
+      <button class="tab" data-tab="register" data-i18n="tab_register" role="tab">Kayıt Ol</button>
+    </div>
+
+    <form id="login-form" class="form">
+      <label>
+        <span data-i18n="field_email">E-posta</span>
+        <input type="email" name="email" required autocomplete="username">
+      </label>
+      <label>
+        <span data-i18n="field_password">Şifre</span>
+        <input type="password" name="password" required autocomplete="current-password">
+      </label>
+      <label class="checkbox">
+        <input type="checkbox" name="remember">
+        <span data-i18n="field_remember">Beni hatırla</span>
+      </label>
+      <button type="submit" class="primary" data-i18n="btn_login">Giriş Yap</button>
+      <p class="error" id="login-error"></p>
+    </form>
+
+    <form id="register-form" class="form hidden">
+      <label>
+        <span data-i18n="field_email">E-posta</span>
+        <input type="email" name="email" required autocomplete="username">
+      </label>
+      <label>
+        <span data-i18n="field_password">Şifre</span>
+        <input type="password" name="password" required minlength="6" autocomplete="new-password">
+      </label>
+      <label>
+        <span data-i18n="field_nickname">Takma Ad (opsiyonel)</span>
+        <input type="text" name="nickname" maxlength="32" pattern="[a-zA-Z0-9_.\-]+">
+      </label>
+      <button type="submit" class="primary" data-i18n="btn_register">Kayıt Ol</button>
+      <p class="error" id="register-error"></p>
+    </form>
+  </section>
+</main>
+
+<script src="/js/i18n.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/index.js"></script>
+</body>
+</html>
