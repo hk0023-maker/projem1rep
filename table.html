@@ -254,6 +254,13 @@
     let userModifiedRaise = false;
     let lastDefaultRaiseStep = null;
 
+    function getPokerHeaders() {
+      const headers = { "Content-Type": "application/json" };
+      const token = localStorage.getItem("token");
+      if (token) headers.Authorization = `Bearer ${token}`;
+      return headers;
+    }
+
     function labelOfPlayer(p) {
       const nick = String(p?.nickname || "").trim();
       if (nick) return nick;
@@ -366,6 +373,7 @@
     }
 
     document.getElementById("backLobbyBtn").addEventListener("click", () => {
+      stopTablePolling();
       window.location.href = "/lobby.html";
     });
     document.getElementById("refreshTableBtn").addEventListener("click", () => loadTableState());
@@ -374,14 +382,16 @@
       if (!confirm(t("leaveConfirm"))) return;
       const res = await fetch("/api/poker/leave", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers: getPokerHeaders(),
         body: JSON.stringify({ email: myEmail, tableId }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
         setTableFeedback(data.message || t("leaveError"), "error");
         return;
       }
+      stopTablePolling();
       window.location.href = "/lobby.html";
     });
 
@@ -715,10 +725,11 @@
     async function startHandWithMode(tableIdVal, mode) {
       const res = await fetch("/api/poker/start", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers: getPokerHeaders(),
         body: JSON.stringify({ email: myEmail, tableId: tableIdVal, mode }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setTableFeedback(data.message || "", data.ok ? "success" : "error");
       await loadTableState();
     }
@@ -726,10 +737,11 @@
     async function sendAction(tableIdVal, action, raiseAmount, dropIndices = []) {
       const res = await fetch("/api/poker/action", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers: getPokerHeaders(),
         body: JSON.stringify({ email: myEmail, tableId: tableIdVal, action, raiseAmount, dropIndices }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setTableFeedback(data.message || "", data.ok ? "success" : "error");
       await loadTableState();
     }
@@ -744,11 +756,20 @@
       }
     }
 
+    function startTablePolling() {
+      stopTablePolling();
+      pollTimer = setInterval(loadTableState, 2500);
+    }
+
     async function loadTableState() {
       try {
+        const headers = {};
+        const token = localStorage.getItem("token");
+        if (token) headers.Authorization = `Bearer ${token}`;
+
         const res = await fetch(
           `/api/poker/table?email=${encodeURIComponent(myEmail)}&tableId=${encodeURIComponent(tableId)}`,
-          { credentials: "include" }
+          { credentials: "include", headers }
         );
         const data = await res.json().catch(() => ({}));
 
@@ -776,7 +797,7 @@
 
     applyStaticTranslations();
     loadTableState();
-    setInterval(loadTableState, 2500);
+    startTablePolling();
   </script>
 </body>
 </html>
