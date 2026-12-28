@@ -1,17 +1,16 @@
 require('dotenv').config();
+const http = require('http');
 const express = require('express');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
 
+const { initWs } = require('./ws');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const friendRoutes = require('./routes/friends');
 const groupRoutes = require('./routes/groups');
-const { apiLimiter, authLimiter } = require('./middleware/rateLimit');
-
-const http = require('http');
-const { initWs } = require('./ws');
 const tableRoutes = require('./routes/tables');
+const { apiLimiter, authLimiter } = require('./middleware/rateLimit');
 
 const app = express();
 
@@ -25,7 +24,7 @@ app.use(helmet({
       scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", 'data:'],
-      connectSrc: ["'self'"],
+      connectSrc: ["'self'", 'wss:', 'ws:'],
       fontSrc: ["'self'"],
       objectSrc: ["'none'"],
       frameAncestors: ["'none'"],
@@ -39,7 +38,6 @@ app.use(helmet({
 app.use(express.json({ limit: '32kb' }));
 app.use(cookieParser());
 
-// CSRF: custom header zorunlu (SameSite=Strict cookie'ye ek katman)
 app.use('/api', (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
   if (req.get('X-Requested-With') !== 'fetch') {
@@ -53,12 +51,11 @@ app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/friends', friendRoutes);
 app.use('/api/groups', groupRoutes);
+app.use('/api/tables', tableRoutes);
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
-
-app.use('/api/tables', tableRoutes);
 
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
