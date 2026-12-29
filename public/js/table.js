@@ -79,7 +79,9 @@
 
     renderSeats(table, seats, pendingInvitations);
     renderPendingInvites(pendingInvitations);
-
+    const pip = document.getElementById('pending-invites-panel');
+    if (pip) pip.hidden = !isOwner;
+    
     // Oyun başlat butonu
     if (isOwner) {
       const startBtn = document.getElementById('start-game-btn');

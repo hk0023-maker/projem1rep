@@ -85,7 +85,7 @@
   "table_page_title": "Masa",
   "table_leave": "Ayrıl",
   "table_owner_panel": "Masa Sahibi",
-  "table_owner_hint": "Masayı kapatabilir veya davet gönderebilirsin.",
+  "table_owner_hint_V2": "Masayı kapatabilir veya davet gönderebilirsin.",
   "table_close": "Masayı Kapat",
   "table_pending_invites": "Bekleyen Davetler",
   "table_seat_empty": "Boş",
