@@ -101,5 +101,17 @@
   "err_capacity_must_be_2_6": "Capacity must be between 2 and 6.",
   "err_table_full": "Table is full.",
   "err_table_not_open": "Table is not open.",
-  "err_solo_cannot_join": "Cannot join a solo table."
+  "err_solo_cannot_join": "Cannot join a solo table.",
+  "table_status_open": "Open",
+  "table_status_playing": "Playing",
+  "table_status_closed": "Closed",
+  "table_ready_to_start": "Ready! You can start the game.",
+  "table_waiting_players": "Waiting for {n} players",
+  "table_pending_label": "waiting",
+  "table_early_leave_title": "Player Left",
+  "table_early_leave_text": "{n} player(s) left. What do you want to do?",
+  "table_continue_missing": "Continue Short-handed",
+  "table_end_game": "End Game",
+  "table_start_game": "Start Game",
+  "err_table_not_full": "Table is not full yet."
 }

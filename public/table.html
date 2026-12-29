@@ -28,6 +28,7 @@
   <div class="card" style="max-width:none;margin-bottom:1rem">
     <h2 id="table-title">—</h2>
     <p class="muted" id="table-meta"></p>
+    <div id="table-status-badge" class="status-badge"></div>
   </div>
 
   <div class="table-felt">
@@ -37,10 +38,12 @@
   <div class="grid" style="margin-top:1rem">
     <div class="card" id="owner-panel" hidden>
       <h3 data-i18n="table_owner_panel">Masa Sahibi</h3>
-      <p class="muted" data-i18n="table_owner_hint">Masayı kapatabilir veya davet gönderebilirsin.</p>
-      <div class="row-actions" style="margin-top:.5rem">
-        <button id="owner-close-btn" class="danger" data-i18n="table_close">Masayı Kapat</button>
+      <p class="muted" data-i18n="table_owner_hint">Tüm koltuklar dolunca oyunu başlatabilirsin.</p>
+      <div class="row-actions" style="margin-top:.75rem">
+        <button id="start-game-btn" class="primary" disabled data-i18n="table_start_game">Oyuna Başla</button>
+        <button id="close-table-btn" class="danger" data-i18n="table_close">Oyunu Bitir / Masayı Kapat</button>
       </div>
+      <p class="muted" id="start-hint" style="margin-top:.5rem"></p>
     </div>
 
     <div class="card">
@@ -49,6 +52,18 @@
     </div>
   </div>
 </main>
+
+<!-- Erken çıkış modalı -->
+<div id="early-leave-modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <h3 data-i18n="table_early_leave_title">Oyuncu Ayrıldı</h3>
+    <p id="early-leave-text"></p>
+    <div class="row-actions" style="margin-top:1rem;justify-content:flex-end">
+      <button id="early-continue-btn" data-i18n="table_continue_missing">Eksikle Devam Et</button>
+      <button id="early-end-btn" class="danger" data-i18n="table_end_game">Oyunu Bitir</button>
+    </div>
+  </div>
+</div>
 
 <script src="/js/i18n.js"></script>
 <script src="/js/api.js"></script>

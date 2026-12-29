@@ -101,5 +101,17 @@
   "err_capacity_must_be_2_6": "Kapazität muss zwischen 2 und 6 liegen.",
   "err_table_full": "Tisch ist voll.",
   "err_table_not_open": "Tisch ist nicht offen.",
-  "err_solo_cannot_join": "Einem Solo-Tisch kann man nicht beitreten."
+  "err_solo_cannot_join": "Einem Solo-Tisch kann man nicht beitreten.",
+  "table_status_open": "Offen",
+  "table_status_playing": "Spielt",
+  "table_status_closed": "Geschlossen",
+  "table_ready_to_start": "Bereit! Du kannst das Spiel starten.",
+  "table_waiting_players": "{n} Spieler werden erwartet",
+  "table_pending_label": "wartet",
+  "table_early_leave_title": "Spieler hat verlassen",
+  "table_early_leave_text": "{n} Spieler hat/ haben verlassen. Was möchtest du tun?",
+  "table_continue_missing": "Mit weniger Spielern fortsetzen",
+  "table_end_game": "Spiel beenden",
+  "table_start_game": "Spiel starten",
+  "err_table_not_full": "Der Tisch ist noch nicht voll."
 }

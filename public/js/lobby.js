@@ -332,7 +332,7 @@
       return;
     }
 
-    // Masadayım
+  // Masadayım
     const myBox = document.getElementById('my-table-box');
     if (myBox) {
       myBox.innerHTML = '';
@@ -349,20 +349,20 @@
         const btn = document.createElement('button');
         btn.className = 'primary';
         btn.textContent = i18n.t('tables_enter');
-        btn.addEventListener('click', () => {
-          window.location.href = `/table.html?id=${t.id}`;
-        });
-        div.appendChild(btn);
-        myBox.appendChild(div);
-      } else {
+          btn.addEventListener('click', () => {
+            window.location.href = `/table.html?id=${t.id}`;
+          });
+      div.appendChild(btn);
+      myBox.appendChild(div);
+    } else {
         const p = document.createElement('p');
         p.className = 'muted';
         p.textContent = i18n.t('list_empty');
         myBox.appendChild(p);
-      }
     }
+  }
 
-    // Davetler
+  // Davet edildiğin masalar
     renderList('table-invitations-list', data.invitations, (inv) => ({
       text: `${inv.table_name} — @${inv.inviter_nickname} (${inv.capacity} kişilik, ${inv.start_chips} chip)`,
       buttons: [
@@ -373,14 +373,14 @@
       ],
     }));
 
-    // Açık masalar
+  // Açık masalar
     renderList('open-tables-list', data.openTables, (t) => ({
       text: `${t.name} — @${t.owner_nickname} (${t.occupied + t.reserved}/${t.capacity}, ${t.openSeats} boş)`,
       buttons: t.openSeats > 0
         ? [{ label: i18n.t('tables_join'), cls: 'primary', fn: () => joinTable(t.id) }]
         : [],
     }));
-  }
+}
 
   async function tableInvitationAction(id, action) {
     try {

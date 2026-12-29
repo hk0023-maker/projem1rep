@@ -101,5 +101,17 @@
   "err_capacity_must_be_2_6": "La capacité doit être comprise entre 2 et 6.",
   "err_table_full": "La table est pleine.",
   "err_table_not_open": "La table n'est pas ouverte.",
-  "err_solo_cannot_join": "Impossible de rejoindre une table solo."
+  "err_solo_cannot_join": "Impossible de rejoindre une table solo.",
+  "table_status_open": "Ouverte",
+  "table_status_playing": "En jeu",
+  "table_status_closed": "Fermée",
+  "table_ready_to_start": "Prêt ! Vous pouvez lancer la partie.",
+  "table_waiting_players": "En attente de {n} joueurs",
+  "table_pending_label": "en attente",
+  "table_early_leave_title": "Joueur Parti",
+  "table_early_leave_text": "{n} joueur(s) est/sont parti(s). Que voulez-vous faire ?",
+  "table_continue_missing": "Continuer à effectif réduit",
+  "table_end_game": "Terminer la Partie",
+  "table_start_game": "Lancer la Partie",
+  "err_table_not_full": "La table n'est pas encore complète."
 }

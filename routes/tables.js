@@ -15,6 +15,7 @@ const createSchema = z.object({
   invitee_ids: z.array(z.string().uuid()).max(5).optional(),
 });
 
+// GET /api/tables
 router.get('/', async (req, res) => {
   const me = req.user.sub;
 
@@ -30,12 +31,13 @@ router.get('/', async (req, res) => {
 
   const invitations = await query(
     `SELECT ti.id, ti.table_id, t.name AS table_name, t.capacity, t.is_solo,
-            t.start_chips, u.nickname AS inviter_nickname, ti.created_at
+            t.start_chips, t.status AS table_status,
+            u.nickname AS inviter_nickname, ti.created_at
      FROM table_invitations ti
      JOIN poker_tables t ON t.id = ti.table_id
      JOIN users u ON u.id = ti.inviter_id
      WHERE ti.invitee_id = $1 AND ti.status = 'pending'
-       AND t.status = 'open'
+       AND t.status IN ('open','playing')
      ORDER BY ti.created_at DESC`,
     [me]
   );
@@ -67,6 +69,7 @@ router.get('/', async (req, res) => {
   });
 });
 
+// POST /api/tables
 router.post('/', async (req, res) => {
   const me = req.user.sub;
   const parsed = createSchema.safeParse(req.body);
@@ -81,31 +84,31 @@ router.post('/', async (req, res) => {
   }
 
   try {
+    // Kullanıcı zaten bir masada mı?
     const existing = await query(
       `SELECT t.id, t.status FROM table_seats s JOIN poker_tables t ON t.id = s.table_id
-      WHERE s.user_id = $1 LIMIT 1`,
+       WHERE s.user_id = $1 LIMIT 1`,
       [me]
     );
     if (existing.rowCount > 0) {
       if (existing.rows[0].status !== 'closed') {
         return res.status(409).json({ error: 'already_in_a_table' });
+      }
+      await query('DELETE FROM table_seats WHERE user_id=$1 AND table_id=$2',
+        [me, existing.rows[0].id]);
     }
-    await query('DELETE FROM table_seats WHERE user_id=$1 AND table_id=$2',
-      [me, existing.rows[0].id]);
-    };
-    if (existing.rowCount > 0) return res.status(409).json({ error: 'already_in_a_table' });
 
     let finalName = name;
     if (!finalName) {
       const { rows: u } = await query('SELECT nickname FROM users WHERE id=$1', [me]);
       finalName = is_solo
-        ? `${u[0].nickname} — Solo`
+        ? `${u[0].nickname} — Kasaya Karşı`
         : `${u[0].nickname} — ${capacity} kişilik`;
     }
 
     const t = await query(
-      `INSERT INTO poker_tables (name, owner_id, capacity, is_solo, start_chips)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO poker_tables (name, owner_id, capacity, original_capacity, is_solo, start_chips)
+       VALUES ($1, $2, $3, $3, $4, $5)
        RETURNING id, name, capacity, is_solo, start_chips, owner_id, status, created_at`,
       [finalName, me, capacity, !!is_solo, start_chips || 1000]
     );
@@ -148,6 +151,7 @@ router.post('/', async (req, res) => {
   }
 });
 
+// POST /api/tables/invitation/action
 router.post('/invitation/action', async (req, res) => {
   const me = req.user.sub;
   const parsed = z.object({
@@ -169,16 +173,28 @@ router.post('/invitation/action', async (req, res) => {
 
     if (action === 'reject') {
       await query(`UPDATE table_invitations SET status='rejected' WHERE id=$1`, [id]);
+      // Kapasiteyi 1 eksilt (en az 1 oyuncu + bot için solo'da 2)
+      await query(
+        `UPDATE poker_tables SET capacity = GREATEST(1, capacity - 1) WHERE id=$1`,
+        [tableId]
+      );
       broadcast('tables_changed', { reason: 'invitation_rejected', tableId });
       return res.json({ ok: true });
     }
 
+    // accept
     const existingSeat = await query(
-      `SELECT t.id FROM table_seats s JOIN poker_tables t ON t.id = s.table_id
-       WHERE s.user_id = $1 AND t.status <> 'closed' LIMIT 1`,
+      `SELECT t.id, t.status FROM table_seats s JOIN poker_tables t ON t.id = s.table_id
+       WHERE s.user_id = $1 LIMIT 1`,
       [me]
     );
-    if (existingSeat.rowCount > 0) return res.status(409).json({ error: 'already_in_a_table' });
+    if (existingSeat.rowCount > 0) {
+      if (existingSeat.rows[0].status !== 'closed') {
+        return res.status(409).json({ error: 'already_in_a_table' });
+      }
+      await query('DELETE FROM table_seats WHERE user_id=$1 AND table_id=$2',
+        [me, existingSeat.rows[0].id]);
+    }
 
     const seats = await query(
       `SELECT seat_no FROM table_seats WHERE table_id=$1 ORDER BY seat_no`,
@@ -207,6 +223,7 @@ router.post('/invitation/action', async (req, res) => {
   }
 });
 
+// POST /api/tables/:id/join — açık masaya katıl
 router.post('/:id/join', async (req, res) => {
   const me = req.user.sub;
   const tableId = req.params.id;
@@ -221,11 +238,17 @@ router.post('/:id/join', async (req, res) => {
     if (t.rows[0].status !== 'open') return res.status(409).json({ error: 'table_not_open' });
 
     const existingSeat = await query(
-      `SELECT t.id FROM table_seats s JOIN poker_tables t ON t.id = s.table_id
-       WHERE s.user_id = $1 AND t.status <> 'closed' LIMIT 1`,
+      `SELECT t.id, t.status FROM table_seats s JOIN poker_tables t ON t.id = s.table_id
+       WHERE s.user_id = $1 LIMIT 1`,
       [me]
     );
-    if (existingSeat.rowCount > 0) return res.status(409).json({ error: 'already_in_a_table' });
+    if (existingSeat.rowCount > 0) {
+      if (existingSeat.rows[0].status !== 'closed') {
+        return res.status(409).json({ error: 'already_in_a_table' });
+      }
+      await query('DELETE FROM table_seats WHERE user_id=$1 AND table_id=$2',
+        [me, existingSeat.rows[0].id]);
+    }
 
     const seats = await query(
       `SELECT seat_no FROM table_seats WHERE table_id=$1 ORDER BY seat_no`,
@@ -261,12 +284,13 @@ router.post('/:id/join', async (req, res) => {
   }
 });
 
+// GET /api/tables/:id — masa detay
 router.get('/:id', async (req, res) => {
   const me = req.user.sub;
   const tableId = req.params.id;
 
   const t = await query(
-    `SELECT t.id, t.name, t.capacity, t.is_solo, t.start_chips, t.status,
+    `SELECT t.id, t.name, t.capacity, t.original_capacity, t.is_solo, t.start_chips, t.status,
             t.owner_id, t.created_at, u.nickname AS owner_nickname
      FROM poker_tables t JOIN users u ON u.id = t.owner_id
      WHERE t.id=$1`,
@@ -275,7 +299,7 @@ router.get('/:id', async (req, res) => {
   if (t.rowCount === 0) return res.status(404).json({ error: 'not_found' });
 
   const seats = await query(
-    `SELECT s.seat_no, s.is_bot, u.id AS user_id, u.nickname
+    `SELECT s.seat_no, s.is_bot, u.id AS user_id, u.nickname, u.email
      FROM table_seats s
      LEFT JOIN users u ON u.id = s.user_id
      WHERE s.table_id=$1
@@ -284,7 +308,7 @@ router.get('/:id', async (req, res) => {
   );
 
   const pendingInv = await query(
-    `SELECT ti.id, ti.invitee_id, u.nickname
+    `SELECT ti.id, ti.invitee_id, u.nickname, u.email
      FROM table_invitations ti JOIN users u ON u.id = ti.invitee_id
      WHERE ti.table_id=$1 AND ti.status='pending'`,
     [tableId]
@@ -296,12 +320,44 @@ router.get('/:id', async (req, res) => {
   res.json({
     table: t.rows[0],
     seats: seats.rows,
-    pendingInvitations: pendingInv.length ? pendingInv.rows : [],
+    pendingInvitations: pendingInv.rows,
     mySeat,
     isOwner,
   });
 });
 
+// POST /api/tables/:id/start — oyunu başlat (sadece sahip, tüm koltuklar doluysa)
+router.post('/:id/start', async (req, res) => {
+  const me = req.user.sub;
+  const tableId = req.params.id;
+  try {
+    const t = await query(
+      'SELECT id, owner_id, capacity, status FROM poker_tables WHERE id=$1',
+      [tableId]
+    );
+    if (t.rowCount === 0) return res.status(404).json({ error: 'not_found' });
+    if (t.rows[0].owner_id !== me) return res.status(403).json({ error: 'forbidden' });
+    if (t.rows[0].status !== 'open') return res.status(409).json({ error: 'table_not_open' });
+
+    // Tüm koltuklar dolu mu? (bot dahil)
+    const seats = await query(
+      'SELECT COUNT(*)::int AS n FROM table_seats WHERE table_id=$1',
+      [tableId]
+    );
+    if (seats.rows[0].n < t.rows[0].capacity) {
+      return res.status(409).json({ error: 'table_not_full' });
+    }
+
+    await query('UPDATE poker_tables SET status=$1 WHERE id=$2', ['playing', tableId]);
+    broadcast('tables_changed', { reason: 'started', tableId });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[tables.start]', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+
+// DELETE /api/tables/:id — oyunu bitir / masayı kapat (sahip)
 router.delete('/:id', async (req, res) => {
   const me = req.user.sub;
   try {
@@ -324,11 +380,12 @@ router.delete('/:id', async (req, res) => {
   }
 });
 
+// POST /api/tables/:id/leave — üye ayrılır
 router.post('/:id/leave', async (req, res) => {
   const me = req.user.sub;
   const tableId = req.params.id;
   try {
-    const t = await query('SELECT owner_id FROM poker_tables WHERE id=$1', [tableId]);
+    const t = await query('SELECT owner_id, status FROM poker_tables WHERE id=$1', [tableId]);
     if (t.rowCount === 0) return res.status(404).json({ error: 'not_found' });
     if (t.rows[0].owner_id === me) {
       await query('DELETE FROM table_seats WHERE table_id=$1', [tableId]);

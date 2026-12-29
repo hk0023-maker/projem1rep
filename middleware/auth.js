@@ -16,11 +16,16 @@ function verifyRefresh(token) {
   return jwt.verify(token, process.env.JWT_REFRESH_SECRET);
 }
 
+const { query } = require('../db');
+
 function requireAuth(req, res, next) {
   const token = req.cookies?.access_token;
   if (!token) return res.status(401).json({ error: 'unauthorized' });
   try {
     req.user = jwt.verify(token, process.env.JWT_SECRET);
+    // Online takibi: son görülme zamanını güncelle (fire-and-forget)
+    query('UPDATE users SET last_seen_at = NOW() WHERE id = $1', [req.user.sub])
+      .catch(() => {});
     return next();
   } catch {
     return res.status(401).json({ error: 'unauthorized' });

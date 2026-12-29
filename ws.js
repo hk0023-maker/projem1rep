@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const cookie = require('cookie');
 
 let wss = null;
-const clients = new Set();
+const clients = new Map(); // ws -> userId
 
 function initWs(server) {
   wss = new WebSocketServer({ noServer: true });
@@ -21,7 +21,7 @@ function initWs(server) {
       req.user = user;
       wss.handleUpgrade(req, socket, head, (ws) => {
         ws.user = user;
-        clients.add(ws);
+        clients.set(ws, user.sub);
         ws.on('close', () => clients.delete(ws));
         wss.emit('connection', ws, req);
       });
@@ -33,14 +33,19 @@ function initWs(server) {
 
   wss.on('connection', (ws) => {
     ws.send(JSON.stringify({ type: 'hello', userId: ws.user.sub }));
+    broadcast('tables_changed', { reason: 'online_changed' });
   });
 }
 
 function broadcast(type, payload) {
   const msg = JSON.stringify({ type, ...payload });
-  for (const ws of clients) {
+  for (const ws of clients.keys()) {
     if (ws.readyState === 1) ws.send(msg);
   }
 }
 
-module.exports = { initWs, broadcast };
+function getOnlineUserIds() {
+  return new Set(clients.values());
+}
+
+module.exports = { initWs, broadcast, getOnlineUserIds };

@@ -101,5 +101,17 @@
   "err_capacity_must_be_2_6": "Kapasite 2-6 arasında olmalı.",
   "err_table_full": "Masa dolu.",
   "err_table_not_open": "Masa açık değil.",
-  "err_solo_cannot_join": "Solo masaya dışarıdan katılınamaz."
+  "err_solo_cannot_join": "Solo masaya dışarıdan katılınamaz.",
+  "table_status_open": "Açık",
+  "table_status_playing": "Oynanıyor",
+  "table_status_closed": "Kapalı",
+  "table_ready_to_start": "Hazır! Oyuna başlayabilirsin.",
+  "table_waiting_players": "{n} oyuncu bekleniyor",
+  "table_pending_label": "bekleniyor",
+  "table_early_leave_title": "Oyuncu Ayrıldı",
+  "table_early_leave_text": "{n} oyuncu ayrıldı. Ne yapmak istersin?",
+  "table_continue_missing": "Eksikle Devam Et",
+  "table_end_game": "Oyunu Bitir",
+  "table_start_game": "Oyuna Başla",
+  "err_table_not_full": "Masa henüz dolu değil."
 }
