@@ -82,10 +82,17 @@ router.post('/', async (req, res) => {
 
   try {
     const existing = await query(
-      `SELECT t.id FROM table_seats s JOIN poker_tables t ON t.id = s.table_id
-       WHERE s.user_id = $1 AND t.status <> 'closed' LIMIT 1`,
+      `SELECT t.id, t.status FROM table_seats s JOIN poker_tables t ON t.id = s.table_id
+      WHERE s.user_id = $1 LIMIT 1`,
       [me]
     );
+    if (existing.rowCount > 0) {
+      if (existing.rows[0].status !== 'closed') {
+        return res.status(409).json({ error: 'already_in_a_table' });
+    }
+    await query('DELETE FROM table_seats WHERE user_id=$1 AND table_id=$2',
+      [me, existing.rows[0].id]);
+    };
     if (existing.rowCount > 0) return res.status(409).json({ error: 'already_in_a_table' });
 
     let finalName = name;
@@ -297,14 +304,24 @@ router.get('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   const me = req.user.sub;
-  const { rowCount } = await query(
-    `UPDATE poker_tables SET status='closed', closed_at=NOW()
-     WHERE id=$1 AND owner_id=$2 AND status <> 'closed'`,
-    [req.params.id, me]
-  );
-  if (rowCount === 0) return res.status(403).json({ error: 'forbidden' });
-  broadcast('tables_changed', { reason: 'closed', tableId: req.params.id });
-  res.json({ ok: true });
+  try {
+    const t = await query(
+      `SELECT id FROM poker_tables WHERE id=$1 AND owner_id=$2 AND status <> 'closed'`,
+      [req.params.id, me]
+    );
+    if (t.rowCount === 0) return res.status(403).json({ error: 'forbidden' });
+
+    await query('DELETE FROM table_seats WHERE table_id=$1', [req.params.id]);
+    await query(
+      `UPDATE poker_tables SET status='closed', closed_at=NOW() WHERE id=$1`,
+      [req.params.id]
+    );
+    broadcast('tables_changed', { reason: 'closed', tableId: req.params.id });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[tables.delete]', err);
+    res.status(500).json({ error: 'server_error' });
+  }
 });
 
 router.post('/:id/leave', async (req, res) => {
@@ -314,7 +331,11 @@ router.post('/:id/leave', async (req, res) => {
     const t = await query('SELECT owner_id FROM poker_tables WHERE id=$1', [tableId]);
     if (t.rowCount === 0) return res.status(404).json({ error: 'not_found' });
     if (t.rows[0].owner_id === me) {
-      await query(`UPDATE poker_tables SET status='closed', closed_at=NOW() WHERE id=$1`, [tableId]);
+      await query('DELETE FROM table_seats WHERE table_id=$1', [tableId]);
+      await query(
+        `UPDATE poker_tables SET status='closed', closed_at=NOW() WHERE id=$1`,
+        [tableId]
+      );
     } else {
       await query('DELETE FROM table_seats WHERE table_id=$1 AND user_id=$2', [tableId, me]);
     }
