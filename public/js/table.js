@@ -4,30 +4,23 @@
   let me = null;
   let wsConn = null;
   let wsRetryTimer = null;
-  let lastSeatsSignature = '';
-  let lastStatus = 'open';
-  let lastTable = null;
+  let currentTable = null;
+  let gameState = null;
+  let pendingInvitations = [];
+  let isOwner = false;
 
   async function boot() {
-    if (!tableId) {
-      window.location.href = '/lobby.html';
-      return;
-    }
+    if (!tableId) { window.location.href = '/lobby.html'; return; }
 
     await i18n.initI18n();
     i18n.initLocaleSelector(async (newLocale) => {
-      try {
-        await api('/users/me', { method: 'PATCH', body: { locale: newLocale } });
-      } catch { /* ignore */ }
+      try { await api('/users/me', { method: 'PATCH', body: { locale: newLocale } }); } catch {}
     });
 
     try {
       const { user } = await api('/users/me');
       me = user;
-    } catch {
-      window.location.href = '/';
-      return;
-    }
+    } catch { window.location.href = '/'; return; }
     document.getElementById('whoami').textContent = `@${me.nickname}`;
 
     document.getElementById('leave-btn').addEventListener('click', onLeave);
@@ -38,102 +31,76 @@
     });
     document.getElementById('early-end-btn').addEventListener('click', onClose);
 
+    document.getElementById('btn-check-call').addEventListener('click', () => sendAction('check_or_call'));
+    document.getElementById('btn-raise').addEventListener('click', () => {
+      const val = Number(document.getElementById('raise-input').value) || 0;
+      sendAction('raise', val);
+    });
+    document.getElementById('btn-allin').addEventListener('click', () => sendAction('allin'));
+    document.getElementById('btn-fold').addEventListener('click', () => sendAction('fold'));
+    document.getElementById('btn-next-hand').addEventListener('click', () => {
+      if (!wsConn || wsConn.readyState !== 1) return;
+      wsConn.send(JSON.stringify({ type: 'start_hand', tableId }));
+    });
+
     await refresh();
     initWs();
   }
 
+  // ---------- HTTP refresh (masa detay + davetler) ----------
   async function refresh() {
     let data;
     try {
       data = await api(`/tables/${tableId}`);
     } catch (err) {
-      if (err.status === 404) {
-        alert(i18n.t('err_not_found'));
-        window.location.href = '/lobby.html';
-        return;
-      }
+      if (err.status === 404) { alert(i18n.t('err_not_found')); window.location.href = '/lobby.html'; return; }
       console.error('[table]', err);
       return;
     }
+    currentTable = data.table;
+    isOwner = data.isOwner;
+    pendingInvitations = data.pendingInvitations || [];
 
-    const { table, seats, pendingInvitations, isOwner } = data;
-    lastTable = table;
+    renderHeader();
+    renderLobby(data.seats);
+    renderPending(data.pendingInvitations);
 
-    document.getElementById('table-title').textContent = table.name;
-    document.title = table.name;
+    if (data.table.status === 'playing' || data.table.status === 'closed') {
+      showGameArea(data.table.status === 'playing');
+    } else {
+      hideGameArea();
+    }
+  }
 
+  function renderHeader() {
+    const t = currentTable;
+    document.getElementById('table-title').textContent = t.name;
+    document.title = t.name;
     const statusLabel = {
       open: i18n.t('table_status_open'),
       playing: i18n.t('table_status_playing'),
       closed: i18n.t('table_status_closed'),
-    }[table.status] || table.status;
-
+    }[t.status] || t.status;
     document.getElementById('table-meta').textContent =
-      `${table.capacity} ${i18n.t('table_seats_word')} · ${table.start_chips} ${i18n.t('table_chips_word')} · ${table.is_solo ? i18n.t('table_solo') : `${table.capacity} ${i18n.t('table_players')}`}`;
-
+      `${t.capacity} ${i18n.t('table_seats_word')} · ${t.start_chips} ${i18n.t('table_chips_word')} · ${t.is_solo ? i18n.t('table_solo') : `${t.capacity} ${i18n.t('table_players')}`} · ${t.sb}/${t.bb}`;
     const badge = document.getElementById('table-status-badge');
     badge.textContent = statusLabel;
-    badge.className = 'status-badge status-' + table.status;
-
-    document.getElementById('owner-panel').hidden = !isOwner;
-
-    renderSeats(table, seats, pendingInvitations);
-    renderPendingInvites(pendingInvitations);
-    const pip = document.getElementById('pending-invites-panel');
-    if (pip) pip.hidden = !isOwner;
-    
-    // Oyun başlat butonu
-    if (isOwner) {
-      const startBtn = document.getElementById('start-game-btn');
-      const startHint = document.getElementById('start-hint');
-      const totalSeats = table.is_solo ? 2 : table.capacity;
-      const occupied = seats.length;
-      const isFull = occupied >= totalSeats;
-      const canStart = table.status === 'open' && isFull;
-      startBtn.disabled = !canStart;
-      if (table.status === 'open') {
-        startHint.textContent = isFull
-          ? i18n.t('table_ready_to_start')
-          : i18n.t('table_waiting_players', { n: totalSeats - occupied });
-      } else if (table.status === 'playing') {
-        startHint.textContent = i18n.t('table_status_playing');
-      }
-      startBtn.classList.toggle('btn-green', canStart);
-    }
-
-    // Erken çıkış algılama
-    const sig = seats.map((s) => `${s.seat_no}:${s.user_id || (s.is_bot ? 'B' : 'E')}`).join(',');
-    if (lastStatus === 'playing' && table.status === 'playing' && sig !== lastSeatsSignature) {
-      const prevCount = lastSeatsSignature ? lastSeatsSignature.split(',').length : 0;
-      const nowCount = seats.length;
-      if (prevCount > 0 && nowCount < prevCount) {
-        const missing = prevCount - nowCount;
-        document.getElementById('early-leave-text').textContent =
-          i18n.t('table_early_leave_text', { n: missing });
-        document.getElementById('early-leave-modal').classList.remove('hidden');
-      }
-    }
-    lastSeatsSignature = sig;
-    lastStatus = table.status;
+    badge.className = 'status-badge status-' + t.status;
   }
 
-  function renderSeats(table, seats, pendingInvitations) {
-    const grid = document.getElementById('seats-grid');
+  function renderLobby(seats) {
+    const grid = document.getElementById('lobby-seats');
     grid.innerHTML = '';
-    const totalSeats = table.is_solo ? 2 : table.capacity;
+    const totalSeats = currentTable.is_solo ? 2 : currentTable.capacity;
     const bySeat = {};
     seats.forEach((s) => { bySeat[s.seat_no] = s; });
 
     const pendingBySeat = {};
-    const usedSeats = new Set(Object.keys(bySeat).map(Number));
-    let nextSeat = 0;
+    const used = new Set(Object.keys(bySeat).map(Number));
+    let next = 0;
     pendingInvitations.forEach((inv) => {
-      while (usedSeats.has(nextSeat)) nextSeat++;
-      if (nextSeat < 6) {
-        pendingBySeat[nextSeat] = inv;
-        usedSeats.add(nextSeat);
-        nextSeat++;
-      }
+      while (used.has(next)) next++;
+      if (next < 6) { pendingBySeat[next] = inv; used.add(next); next++; }
     });
 
     for (let i = 0; i < totalSeats; i++) {
@@ -141,60 +108,249 @@
       const pending = pendingBySeat[i];
       const div = document.createElement('div');
       div.className = 'seat';
-
-      if (seat && seat.is_bot) {
-        div.classList.add('seat-bot');
-        const label = document.createElement('span');
-        label.textContent = i18n.t('table_bot');
-        div.appendChild(label);
-      } else if (seat) {
+      if (seat && seat.is_bot) { div.classList.add('seat-bot'); div.textContent = i18n.t('table_bot'); }
+      else if (seat) {
         div.classList.add('seat-occupied');
-        const label = document.createElement('span');
-        label.textContent = seat.nickname || '?';
-        if (seat.user_id === me.id) label.textContent += ' (You)';
-        div.appendChild(label);
+        div.textContent = (seat.nickname || '?') + (seat.user_id === me.id ? ' (You)' : '');
       } else if (pending) {
         div.classList.add('seat-pending');
-        const label = document.createElement('span');
-        label.textContent = pending.nickname || pending.email;
-        const sub = document.createElement('small');
-        sub.className = 'muted';
-        sub.textContent = i18n.t('table_pending_label');
-        div.appendChild(label);
-        div.appendChild(sub);
+        const span = document.createElement('span'); span.textContent = pending.nickname || pending.email;
+        const sub = document.createElement('small'); sub.className = 'muted'; sub.textContent = i18n.t('table_pending_label');
+        div.appendChild(span); div.appendChild(sub);
       } else {
         div.classList.add('seat-empty');
-        const label = document.createElement('span');
-        label.className = 'muted';
-        label.textContent = i18n.t('table_seat_empty');
-        div.appendChild(label);
+        div.textContent = i18n.t('table_seat_empty');
       }
       grid.appendChild(div);
     }
+
+    const ownerPanel = document.getElementById('owner-panel');
+    ownerPanel.hidden = !isOwner;
+    const pip = document.getElementById('pending-invites-panel');
+    if (pip) pip.hidden = !isOwner;
+
+    if (isOwner) {
+      const startBtn = document.getElementById('start-game-btn');
+      const startHint = document.getElementById('start-hint');
+      const total = currentTable.is_solo ? 2 : currentTable.capacity;
+      const occupied = seats.length;
+      const isFull = occupied >= total;
+      const canStart = currentTable.status === 'open' && isFull;
+      startBtn.disabled = !canStart;
+      startHint.textContent = isFull
+        ? i18n.t('table_ready_to_start')
+        : i18n.t('table_waiting_players', { n: total - occupied });
+      startBtn.classList.toggle('btn-green', canStart);
+    }
   }
 
-  function renderPendingInvites(list) {
+  function renderPending(list) {
     const ul = document.getElementById('pending-invites-list');
     ul.innerHTML = '';
     if (!list || list.length === 0) {
-      const li = document.createElement('li');
-      li.className = 'muted';
-      li.textContent = i18n.t('list_empty');
-      ul.appendChild(li);
-      return;
+      const li = document.createElement('li'); li.className = 'muted'; li.textContent = i18n.t('list_empty');
+      ul.appendChild(li); return;
     }
     list.forEach((inv) => {
       const li = document.createElement('li');
-      const span = document.createElement('span');
-      span.textContent = inv.nickname || inv.email;
-      li.appendChild(span);
+      li.textContent = inv.nickname || inv.email;
       ul.appendChild(li);
     });
   }
 
+  function showGameArea(playing) {
+    document.getElementById('lobby-area').classList.add('hidden');
+    document.getElementById('game-area').classList.remove('hidden');
+    if (!playing) {
+      document.getElementById('game-banner').textContent = i18n.t('table_status_closed');
+    }
+  }
+  function hideGameArea() {
+    document.getElementById('game-area').classList.add('hidden');
+    document.getElementById('lobby-area').classList.remove('hidden');
+  }
+
+  // ---------- WS ----------
+  function initWs() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    wsConn = new WebSocket(`${proto}://${location.host}/api/ws`);
+
+    wsConn.onopen = () => {
+      wsConn.send(JSON.stringify({ type: 'join_game', tableId }));
+    };
+
+    wsConn.onmessage = (ev) => {
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch { return; }
+      if (msg.type === 'game_state' && msg.tableId === tableId) {
+        gameState = msg.state;
+        renderGame();
+      } else if (msg.type === 'tables_changed') {
+        if (!msg.tableId || msg.tableId === tableId) {
+          refresh();
+        }
+      } else if (msg.type === 'error') {
+        console.warn('[ws error]', msg.error);
+      }
+    };
+
+    wsConn.onclose = () => {
+      if (wsRetryTimer) clearTimeout(wsRetryTimer);
+      wsRetryTimer = setTimeout(initWs, 3000);
+    };
+    wsConn.onerror = () => { try { wsConn.close(); } catch {} };
+  }
+
+  function sendAction(action, raiseTo) {
+    if (!wsConn || wsConn.readyState !== 1) return;
+    // check_or_call → sunucu toCall'a göre check veya call uygular
+    if (action === 'check_or_call') {
+      const s = gameState;
+      const meP = s?.players?.find((p) => p.userId === me.id);
+      if (!meP) return;
+      const toCall = Math.max(0, (s.currentBet || 0) - (meP.bet || 0));
+      wsConn.send(JSON.stringify({ type: 'action', tableId, action: toCall === 0 ? 'check' : 'call' }));
+      return;
+    }
+    wsConn.send(JSON.stringify({ type: 'action', tableId, action, raiseTo }));
+  }
+
+  // ---------- Oyun render ----------
+  function cardEl(c, back) {
+    const div = document.createElement('div');
+    if (back || !c) { div.className = 'card back'; div.textContent = '🂠'; return div; }
+    const isRed = c.s === '♥' || c.s === '♦';
+    const rank = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }[c.r] || c.r;
+    div.className = `card ${isRed ? 'red' : ''}`;
+    div.textContent = `${rank}${c.s}`;
+    return div;
+  }
+
+  function renderGame() {
+    const s = gameState;
+    if (!s) return;
+    document.getElementById('hud-hand').textContent = `#${s.handNo}`;
+    document.getElementById('hud-round').textContent = (s.round || '').toUpperCase();
+    document.getElementById('hud-pot').textContent = s.pot;
+    document.getElementById('hud-bet').textContent = s.currentBet;
+    const turnP = s.turnIdx >= 0 ? s.players[s.turnIdx] : null;
+    document.getElementById('hud-turn').textContent = turnP ? turnP.name : '-';
+
+    // Banner
+    const banner = document.getElementById('game-banner');
+    if (s.handResult) {
+      if (s.handResult.type === 'fold_win') banner.textContent = `${s.handResult.winnerName} ${i18n.t('game_won_fold')} (+${s.handResult.pot})`;
+      else if (s.handResult.type === 'showdown') {
+        banner.textContent = s.handResult.winners.map((w) => `${w.name} (${i18n.t('game_hand_' + w.hand) || w.hand})`).join(', ') + ` — Pot ${s.handResult.pot}`;
+      } else if (s.handResult.type === 'champion') banner.textContent = `${i18n.t('game_champion')}: ${s.handResult.winnerName}`;
+      else banner.textContent = i18n.t('game_over');
+    } else {
+      banner.textContent = s.round ? i18n.t('game_round_' + s.round) : '';
+    }
+
+    // Board
+    const boardEl = document.getElementById('game-board');
+    boardEl.innerHTML = '';
+    if (!s.board || s.board.length === 0) {
+      const sp = document.createElement('span'); sp.className = 'muted'; sp.textContent = i18n.t('game_waiting_cards');
+      boardEl.appendChild(sp);
+    } else {
+      s.board.forEach((c) => boardEl.appendChild(cardEl(c)));
+    }
+
+    // Seats
+    const seatsEl = document.getElementById('game-seats');
+    seatsEl.innerHTML = '';
+    for (const p of s.players) {
+      const card = document.createElement('div');
+      card.className = 'seat' +
+        (s.turnIdx === p.id ? ' active' : '') +
+        (p.folded ? ' folded' : '') +
+        (p.out || p.left ? ' out' : '') +
+        (p.winner ? ' winner' : '');
+      const badges = [];
+      if (p.isD) badges.push('<span class="badge b-d">D</span>');
+      if (p.isSB) badges.push('<span class="badge b-sb">SB</span>');
+      if (p.isBB) badges.push('<span class="badge b-bb">BB</span>');
+      if (p.folded) badges.push('<span class="badge b-st">FOLD</span>');
+      else if (p.allIn) badges.push('<span class="badge b-st">ALL-IN</span>');
+      else if (p.out || p.left) badges.push('<span class="badge b-st">OUT</span>');
+
+      const handLabel = p.handLabel ? i18n.t('game_hand_' + p.handLabel) : '';
+      card.innerHTML = `
+        <div class="seat-top">
+          <span class="seat-name">${escapeHtml(p.name)}${p.userId === me.id ? ' (You)' : ''}</span>
+          <div class="badges">${badges.join('')}</div>
+        </div>
+        <div class="seat-meta">${i18n.t('game_chips')}: <strong>${p.chips}</strong> · ${i18n.t('game_bet')}: <strong>${p.bet}</strong></div>
+        <div class="seat-hand">${handLabel}</div>
+      `;
+      const row = document.createElement('div');
+      row.className = 'cards-row';
+      const count = p.cardCount ?? (p.cards ? p.cards.length : 0);
+      if (p.cards && p.cards.length && p.cards[0]) {
+        p.cards.forEach((c) => row.appendChild(cardEl(c, p.folded)));
+      } else {
+        for (let i = 0; i < count; i++) row.appendChild(cardEl(null, true));
+      }
+      card.appendChild(row);
+      seatsEl.appendChild(card);
+    }
+
+    // Aksiyon butonları
+    const meP = s.players.find((p) => p.userId === me.id);
+    const myTurn = Boolean(meP && s.turnIdx === meP.id && !meP.folded && !meP.allIn && !meP.out && !meP.left && s.round !== 'showdown' && s.round !== 'idle');
+    const toCall = meP ? Math.max(0, s.currentBet - meP.bet) : 0;
+
+    const btnCC = document.getElementById('btn-check-call');
+    btnCC.disabled = !myTurn;
+    btnCC.textContent = toCall === 0 ? i18n.t('game_check') : `${i18n.t('game_call')} (${Math.min(toCall, meP.chips)})`;
+
+    const minTarget = s.currentBet + s.minRaise;
+    const maxTarget = meP ? meP.bet + meP.chips : minTarget;
+    const raiseInput = document.getElementById('raise-input');
+    raiseInput.disabled = !myTurn || maxTarget <= s.currentBet;
+    raiseInput.min = minTarget;
+    raiseInput.max = maxTarget;
+    raiseInput.value = Math.max(minTarget, Number(raiseInput.value) || minTarget);
+    document.getElementById('btn-raise').disabled = raiseInput.disabled;
+    document.getElementById('btn-allin').disabled = !myTurn;
+    document.getElementById('btn-fold').disabled = !myTurn;
+    document.getElementById('btn-next-hand').disabled = !(s.round === 'showdown' && isOwner);
+
+    const statusEl = document.getElementById('game-status');
+    if (s.handResult) statusEl.textContent = i18n.t('game_hand_ended');
+    else if (myTurn) statusEl.textContent = toCall === 0
+      ? i18n.t('game_your_turn_check')
+      : i18n.t('game_your_turn_call', { n: Math.min(toCall, meP.chips) });
+    else if (turnP) statusEl.textContent = `${turnP.name} ${i18n.t('game_thinking')}`;
+    else statusEl.textContent = i18n.t('game_ready');
+
+    // Log
+    const logEl = document.getElementById('game-log');
+    logEl.textContent = '';
+    if (s.handResult) {
+      if (s.handResult.type === 'showdown') {
+        s.handResult.winners.forEach((w) => {
+          const d = document.createElement('div');
+          d.textContent = `${w.name} → ${i18n.t('game_hand_' + w.hand) || w.hand}`;
+          logEl.appendChild(d);
+        });
+      }
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
+
+  // ---------- Aksiyonlar ----------
   async function onLeave() {
     if (!confirm(i18n.t('confirm_leave_table'))) return;
     try {
+      if (wsConn && wsConn.readyState === 1) {
+        wsConn.send(JSON.stringify({ type: 'leave_game', tableId }));
+      }
       await api(`/tables/${tableId}/leave`, { method: 'POST' });
       window.location.href = '/lobby.html';
     } catch (err) {
@@ -215,33 +371,10 @@
   async function onStartGame() {
     try {
       await api(`/tables/${tableId}/start`, { method: 'POST' });
-      await refresh();
+      // WS zaten game_state yayınlayacak
     } catch (err) {
       alert(i18n.t('err_' + (err.message || 'request_failed')));
     }
-  }
-
-  function initWs() {
-    try {
-      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-      wsConn = new WebSocket(`${proto}://${location.host}/api/ws`);
-      wsConn.onmessage = (ev) => {
-        try {
-          const msg = JSON.parse(ev.data);
-          if (msg.type === 'tables_changed') {
-            if (msg.tableId && msg.tableId !== tableId) return;
-            refresh();
-          }
-        } catch { /* ignore */ }
-      };
-      wsConn.onclose = () => {
-        if (wsRetryTimer) clearTimeout(wsRetryTimer);
-        wsRetryTimer = setTimeout(initWs, 3000);
-      };
-      wsConn.onerror = () => {
-        try { wsConn.close(); } catch { /* ignore */ }
-      };
-    } catch { /* ignore */ }
   }
 
   document.addEventListener('DOMContentLoaded', boot);
