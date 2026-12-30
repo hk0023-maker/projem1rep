@@ -11,7 +11,9 @@ const createSchema = z.object({
   name: z.string().trim().max(64).optional(),
   capacity: z.coerce.number().int().min(1).max(6),
   is_solo: z.boolean().optional(),
-  start_chips: z.coerce.number().int().min(1).max(1000000).optional(),
+  start_chips: z.coerce.number().int().min(100).max(1000000).optional(),
+  sb: z.coerce.number().int().min(1).max(10000).optional(),
+  bb: z.coerce.number().int().min(2).max(20000).optional(),
   invitee_ids: z.array(z.string().uuid()).max(5).optional(),
 });
 
@@ -21,7 +23,7 @@ router.get('/', async (req, res) => {
 
   const myTable = await query(
     `SELECT t.id, t.name, t.status, t.capacity, t.is_solo, t.start_chips,
-            t.owner_id, t.created_at
+            t.sb, t.bb, t.owner_id, t.created_at
      FROM table_seats s
      JOIN poker_tables t ON t.id = s.table_id
      WHERE s.user_id = $1 AND t.status <> 'closed'
@@ -31,7 +33,7 @@ router.get('/', async (req, res) => {
 
   const invitations = await query(
     `SELECT ti.id, ti.table_id, t.name AS table_name, t.capacity, t.is_solo,
-            t.start_chips, t.status AS table_status,
+            t.start_chips, t.sb, t.bb, t.status AS table_status,
             u.nickname AS inviter_nickname, ti.created_at
      FROM table_invitations ti
      JOIN poker_tables t ON t.id = ti.table_id
@@ -44,7 +46,7 @@ router.get('/', async (req, res) => {
 
   const openTables = await query(
     `SELECT t.id, t.name, t.capacity, t.is_solo, t.start_chips,
-            t.owner_id, u.nickname AS owner_nickname, t.created_at,
+            t.sb, t.bb, t.owner_id, u.nickname AS owner_nickname, t.created_at,
             (SELECT COUNT(*) FROM table_seats s WHERE s.table_id = t.id AND s.user_id IS NOT NULL)::int AS occupied,
             (SELECT COUNT(*) FROM table_invitations ti
               WHERE ti.table_id = t.id AND ti.status = 'pending')::int AS reserved
@@ -74,7 +76,7 @@ router.post('/', async (req, res) => {
   const me = req.user.sub;
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'validation_error' });
-  const { name, capacity, is_solo, start_chips, invitee_ids } = parsed.data;
+  const { name, capacity, is_solo, start_chips, sb, bb, invitee_ids } = parsed.data;
 
   if (is_solo && capacity !== 1) {
     return res.status(400).json({ error: 'solo_capacity_must_be_1' });
@@ -106,11 +108,15 @@ router.post('/', async (req, res) => {
         : `${u[0].nickname} — ${capacity} kişilik`;
     }
 
+    const startChips = start_chips || 1000;
+    const finalSb = sb || Math.max(1, Math.floor(startChips / 100));
+    const finalBb = bb || Math.max(finalSb * 2, Math.floor(startChips / 50));
+
     const t = await query(
-      `INSERT INTO poker_tables (name, owner_id, capacity, original_capacity, is_solo, start_chips)
-       VALUES ($1, $2, $3, $3, $4, $5)
-       RETURNING id, name, capacity, is_solo, start_chips, owner_id, status, created_at`,
-      [finalName, me, capacity, !!is_solo, start_chips || 1000]
+      `INSERT INTO poker_tables (name, owner_id, capacity, original_capacity, is_solo, start_chips, sb, bb)
+       VALUES ($1, $2, $3, $3, $4, $5, $6, $7)
+       RETURNING id, name, capacity, is_solo, start_chips, sb, bb, owner_id, status, created_at`,
+      [finalName, me, capacity, !!is_solo, startChips, finalSb, finalBb]
     );
     const table = t.rows[0];
 
@@ -173,7 +179,6 @@ router.post('/invitation/action', async (req, res) => {
 
     if (action === 'reject') {
       await query(`UPDATE table_invitations SET status='rejected' WHERE id=$1`, [id]);
-      // Kapasiteyi 1 eksilt (en az 1 oyuncu + bot için solo'da 2)
       await query(
         `UPDATE poker_tables SET capacity = GREATEST(1, capacity - 1) WHERE id=$1`,
         [tableId]
@@ -290,8 +295,8 @@ router.get('/:id', async (req, res) => {
   const tableId = req.params.id;
 
   const t = await query(
-    `SELECT t.id, t.name, t.capacity, t.original_capacity, t.is_solo, t.start_chips, t.status,
-            t.owner_id, t.created_at, u.nickname AS owner_nickname
+    `SELECT t.id, t.name, t.capacity, t.original_capacity, t.is_solo, t.start_chips,
+            t.sb, t.bb, t.status, t.owner_id, t.created_at, u.nickname AS owner_nickname
      FROM poker_tables t JOIN users u ON u.id = t.owner_id
      WHERE t.id=$1`,
     [tableId]
@@ -348,7 +353,11 @@ router.post('/:id/start', async (req, res) => {
       return res.status(409).json({ error: 'table_not_full' });
     }
 
+    const manager = require('../game/manager');
+    await manager.initGame(tableId);
     await query('UPDATE poker_tables SET status=$1 WHERE id=$2', ['playing', tableId]);
+    await manager.startHand(tableId);
+
     broadcast('tables_changed', { reason: 'started', tableId });
     res.json({ ok: true });
   } catch (err) {
@@ -366,6 +375,13 @@ router.delete('/:id', async (req, res) => {
       [req.params.id, me]
     );
     if (t.rowCount === 0) return res.status(403).json({ error: 'forbidden' });
+
+    try {
+      const manager = require('../game/manager');
+      await manager.closeGame(req.params.id);
+    } catch (e) {
+      console.error('[tables.delete] closeGame', e);
+    }
 
     await query('DELETE FROM table_seats WHERE table_id=$1', [req.params.id]);
     await query(
@@ -387,7 +403,24 @@ router.post('/:id/leave', async (req, res) => {
   try {
     const t = await query('SELECT owner_id, status FROM poker_tables WHERE id=$1', [tableId]);
     if (t.rowCount === 0) return res.status(404).json({ error: 'not_found' });
+
+    // Oyun sırasında ayrılma → motoru bilgilendir
+    if (t.rows[0].status === 'playing') {
+      try {
+        const manager = require('../game/manager');
+        await manager.handleLeave(tableId, me);
+      } catch (e) {
+        console.error('[tables.leave] handleLeave', e);
+      }
+    }
+
     if (t.rows[0].owner_id === me) {
+      try {
+        const manager = require('../game/manager');
+        await manager.closeGame(tableId);
+      } catch (e) {
+        console.error('[tables.leave] closeGame', e);
+      }
       await query('DELETE FROM table_seats WHERE table_id=$1', [tableId]);
       await query(
         `UPDATE poker_tables SET status='closed', closed_at=NOW() WHERE id=$1`,
