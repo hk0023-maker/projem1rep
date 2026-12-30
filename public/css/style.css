@@ -482,6 +482,14 @@ button.btn-green:disabled { opacity: .5; }
   flex-direction: column;
   gap: 8px;
 }
+/* ---------- Koltuk grid ---------- */
+.seats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1rem;
+  max-width: 900px;
+  margin: 0 auto;
+}
 .game-seats .seat.active { border-color: #fde047; box-shadow: 0 0 0 2px rgba(253,224,71,.4); }
 .game-seats .seat.folded { opacity: .48; }
 .game-seats .seat.out { opacity: .35; }
