@@ -218,10 +218,10 @@
   // ---------- Oyun render ----------
   function cardEl(c, back) {
     const div = document.createElement('div');
-    if (back || !c) { div.className = 'card back'; div.textContent = '🂠'; return div; }
+    if (back || !c) { div.className = 'poker-card back'; div.textContent = '🂠'; return div; }
     const isRed = c.s === '♥' || c.s === '♦';
     const rank = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }[c.r] || c.r;
-    div.className = `card ${isRed ? 'red' : ''}`;
+    div.className = `poker-card ${isRed ? 'red' : ''}`;
     div.textContent = `${rank}${c.s}`;
     return div;
   }

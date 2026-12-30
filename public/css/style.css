@@ -447,7 +447,7 @@ button.btn-green:disabled { opacity: .5; }
   gap: 8px;
   min-height: 54px;
 }
-.card {
+.poker-card {
   width: 52px; height: 74px;
   border-radius: 8px;
   background: #fff;
@@ -460,8 +460,8 @@ button.btn-green:disabled { opacity: .5; }
   box-shadow: 0 6px 14px rgba(0,0,0,.35);
   user-select: none;
 }
-.card.red { color: #dc2626; }
-.card.back {
+.poker-card.red { color: #dc2626; }
+.poker-card.back {
   background: linear-gradient(135deg, #1d4ed8, #0f172a);
   color: #bfdbfe;
   border: 1px solid rgba(191, 219, 254, .4);
@@ -498,7 +498,7 @@ button.btn-green:disabled { opacity: .5; }
 .seat-meta { font-size: .8rem; color: var(--muted); }
 .seat-hand { font-size: .78rem; color: #fde047; font-weight: 700; min-height: 16px; }
 .game-seats .cards-row { justify-content: flex-start; min-height: 62px; }
-.game-seats .card { width: 44px; height: 62px; font-size: .92rem; }
+.game-seats .poker-card { width: 44px; height: 62px; font-size: .92rem; }
 
 .controls {
   background: var(--card);
