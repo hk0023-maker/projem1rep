@@ -316,7 +316,14 @@
     document.getElementById('btn-raise').disabled = raiseInput.disabled;
     document.getElementById('btn-allin').disabled = !myTurn;
     document.getElementById('btn-fold').disabled = !myTurn;
-    document.getElementById('btn-next-hand').disabled = !(s.round === 'showdown' && isOwner);
+    // Sonraki el: showdown'da, sıradaki dealer'a (veya sahibe) izin ver
+    const nextDealerPlayer = s.players.length > 0
+      ? s.players[(s.dealerIdx + 1) % s.players.length]
+      : null;
+    const canStartNext = s.round === 'showdown' && (
+    isOwner || (nextDealerPlayer && nextDealerPlayer.userId === me.id)
+    );
+    document.getElementById('btn-next-hand').disabled = !canStartNext;
 
     const statusEl = document.getElementById('game-status');
     if (s.handResult) statusEl.textContent = i18n.t('game_hand_ended');

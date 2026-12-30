@@ -67,7 +67,12 @@ async function onMessage(ws, raw) {
     if (!tableId) return;
     const g = manager.getGame(tableId);
     if (!g) return;
-    if (g.state.ownerId !== ctx.userId) {
+    const state = g.state;
+    const nextDealerIdx = (state.dealerIdx + 1) % state.players.length;
+    const nextDealer = state.players[nextDealerIdx];
+    const allowed = state.ownerId === ctx.userId ||
+      (nextDealer && nextDealer.userId === ctx.userId);
+    if (!allowed) {
       return ws.send(JSON.stringify({ type: 'error', error: 'forbidden' }));
     }
     await manager.startHand(tableId);
