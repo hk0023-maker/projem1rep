@@ -203,30 +203,23 @@ async function afterAction(tableId) {
     await settleChips(tableId);
   } else if (state.round === 'idle') {
     // Oyun bitti → tüm chip'leri settle et
-    await settleChips(tableId);
+    // await settleChips(tableId);
   }
 }
 
 // El sonunda chip bakiyelerini users.chips'e yansıt (net +/-)
 async function settleChips(tableId) {
   const g = games.get(tableId);
-  if (!g) return;
+  if (!g || g.settled) return;
+  g.settled = true;
   const state = g.state;
-
   for (const p of state.players) {
     if (p.isBot || !p.userId) continue;
     const delta = p.chips - state.startChips;
     if (delta !== 0) {
-      await query(
-        'UPDATE users SET chips = chips + $1 WHERE id = $2',
-        [delta, p.userId]
-      );
-      // El sonrası yeni başlangıç = mevcut chip (sonraki el için)
-      // Ama biz startChips'i sabit tutuyoruz; her el başında oyuncu
-      // mevcut chip'i ile devam eder. Bu yüzden startChips güncellenmeli.
+      await query('UPDATE users SET chips = chips + $1 WHERE id = $2', [delta, p.userId]);
     }
   }
-  // Her el başında startChips güncellenir (aşağıda)
 }
 
 // Oyuncu aksiyonu (insan)
