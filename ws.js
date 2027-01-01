@@ -70,8 +70,10 @@ async function onMessage(ws, raw) {
     const state = g.state;
     const nextDealerIdx = (state.dealerIdx + 1) % state.players.length;
     const nextDealer = state.players[nextDealerIdx];
-    const allowed = state.ownerId === ctx.userId ||
-      (nextDealer && nextDealer.userId === ctx.userId);
+    const isFirstHand = state.handNo <= 1;
+    const allowed = isFirstHand
+      ? state.ownerId === ctx.userId
+      : (nextDealer && nextDealer.userId === ctx.userId);
     if (!allowed) {
       return ws.send(JSON.stringify({ type: 'error', error: 'forbidden' }));
     }

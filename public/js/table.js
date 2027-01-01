@@ -320,10 +320,13 @@
     const nextDealerPlayer = s.players.length > 0
       ? s.players[(s.dealerIdx + 1) % s.players.length]
       : null;
+    const isFirstHand = s.handNo <= 1;
     const canStartNext = s.round === 'showdown' && (
-    isOwner || (nextDealerPlayer && nextDealerPlayer.userId === me.id)
-    );
-    document.getElementById('btn-next-hand').disabled = !canStartNext;
+    isFirstHand
+      ? isOwner
+      : (nextDealerPlayer && nextDealerPlayer.userId === me.id)
+);
+document.getElementById('btn-next-hand').disabled = !canStartNext;
 
     const statusEl = document.getElementById('game-status');
     if (s.handResult) statusEl.textContent = i18n.t('game_hand_ended');
