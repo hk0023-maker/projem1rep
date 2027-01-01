@@ -713,3 +713,139 @@ button.btn-green:disabled { opacity: .5; }
   }
   .topbar { padding: 0.75rem 1rem; }
 }
+
+/* ==========================================================================
+   POKER ANIMASYON KATMANI (Mantık/JS değişikliği gerektirmez)
+   ========================================================================== */
+
+/* 1. Kart Dağıtım / Açılış (3D Flip + Slide) */
+@keyframes cardDeal {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.86) rotateY(35deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.03) rotateY(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotateY(0deg);
+  }
+}
+
+.poker-card {
+  animation: cardDeal 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+/* Kartların sırayla (staggered) gelmesi */
+.cards-row .poker-card:nth-child(1) { animation-delay: 0.02s; }
+.cards-row .poker-card:nth-child(2) { animation-delay: 0.08s; }
+.cards-row .poker-card:nth-child(3) { animation-delay: 0.14s; }
+.cards-row .poker-card:nth-child(4) { animation-delay: 0.20s; }
+.cards-row .poker-card:nth-child(5) { animation-delay: 0.26s; }
+
+/* Kapalı kartlarda hafif parlama geçişi */
+.poker-card.back {
+  background-size: 200% 200%;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* 2. Aktif Oyuncu (Sırası Gelen Koltuk) Altın Nabız */
+@keyframes activePulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px rgba(226, 184, 87, 0.75),
+      0 0 18px rgba(226, 184, 87, 0.28);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px rgba(253, 224, 71, 0.95),
+      0 0 30px rgba(253, 224, 71, 0.48);
+  }
+}
+
+.game-seats .seat.active {
+  border-color: #fde047;
+  animation: activePulse 1.8s ease-in-out infinite;
+  transform: translateY(-2px);
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+/* 3. Kazanan Koltuk (Showdown / Fold Win) Zümrüt Kutlama */
+@keyframes winnerGlow {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px rgba(52, 211, 153, 0.8),
+      0 0 22px rgba(16, 185, 129, 0.35);
+    transform: translateY(-2px) scale(1);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px rgba(110, 231, 183, 1),
+      0 0 38px rgba(16, 185, 129, 0.65);
+    transform: translateY(-4px) scale(1.015);
+  }
+}
+
+.game-seats .seat.winner {
+  border-color: #34d399;
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.16), rgba(9, 15, 29, 0.92));
+  animation: winnerGlow 1.5s ease-in-out infinite;
+}
+
+/* 4. Banner ve Durum Geçişleri */
+@keyframes bannerFade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.banner:not(:empty),
+.status-text:not(:empty) {
+  animation: bannerFade 0.3s ease-out;
+}
+
+/* 5. Pot Kutusu İnce Altın Nefes */
+@keyframes potBreath {
+  0%, 100% {
+    box-shadow: 0 0 18px rgba(226, 184, 87, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(226, 184, 87, 0.36);
+  }
+}
+
+.hud-box:nth-child(3) {
+  animation: potBreath 3s ease-in-out infinite;
+}
+
+/* 6. Fold / Out Geçişi */
+.game-seats .seat {
+  transition: opacity 0.35s ease, transform 0.25s ease, border-color 0.25s ease;
+}
+
+/* 7. Aksiyon Butonları Mikro Dokunuş */
+.btn:not(:disabled):hover {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Kullanıcının sisteminde 'hareketi azalt' açıksa animasyonları kapat */
+@media (prefers-reduced-motion: reduce) {
+  .poker-card,
+  .game-seats .seat.active,
+  .game-seats .seat.winner,
+  .banner:not(:empty),
+  .status-text:not(:empty),
+  .hud-box:nth-child(3) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
