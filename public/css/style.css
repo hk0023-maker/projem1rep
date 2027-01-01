@@ -58,32 +58,64 @@ button, input, select { font: inherit; }
 .error { color: var(--error); min-height: 1.2em; margin: .5rem 0 0; font-size: .9rem; }
 .success { color: var(--success); min-height: 1.2em; margin: .5rem 0 0; font-size: .9rem; }
 
-/* ---------- Auth sayfası ---------- */
+/* ---------- Auth sayfası (Logo + Dil Çubuğu + Kart) ---------- */
 .auth-wrap {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 24px 20px;
 }
+
 .auth-header {
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   align-items: center;
-  margin-bottom: 10px;
+  gap: 0.9rem;
+  margin-bottom: 1.25rem;
 }
-.auth-header h1 { font-size: 24px; }
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 76px;
+}
+
+.brand-logo {
+  width: auto;
+  height: 76px;
+  max-width: 240px;
+  object-fit: contain;
+  border-radius: 14px;
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+  display: block;
+}
+
+.auth-header h1 {
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  margin: 0;
+  background: linear-gradient(90deg, #fff, var(--gold));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
 
 /* Dil buton barı */
 .lang-bar {
   display: inline-flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
   background: rgba(255, 255, 255, 0.04);
-  padding: 3px;
+  padding: 4px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
 }
@@ -92,7 +124,7 @@ button, input, select { font: inherit; }
   color: var(--muted);
   border: 0;
   border-radius: var(--radius-pill);
-  padding: 0.3rem 0.55rem;
+  padding: 0.3rem 0.6rem;
   font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
@@ -110,12 +142,12 @@ button, input, select { font: inherit; }
   backdrop-filter: blur(16px);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 1.15rem 1.4rem;
+  padding: 1.35rem 1.5rem;
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
-.auth-wrap .card { max-width: 420px; }
+.auth-wrap .card { max-width: 440px; }
 
 /* Segmented control (login/signup) */
 .tabs {
@@ -147,8 +179,8 @@ button, input, select { font: inherit; }
 }
 
 /* Form */
-.form { display: flex; flex-direction: column; gap: .75rem; }
-.form label { display: flex; flex-direction: column; gap: .3rem; font-size: .9rem; color: #e5e7eb; }
+.form { display: flex; flex-direction: column; gap: .85rem; }
+.form label { display: flex; flex-direction: column; gap: .35rem; font-size: .9rem; color: #e5e7eb; }
 .form input[type="text"],
 .form input[type="email"],
 .form input[type="password"] {
@@ -160,11 +192,31 @@ button, input, select { font: inherit; }
   color: var(--text);
   font-size: 14px;
   outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
-.form input:focus { border-color: var(--gold); }
+.form input:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(226, 184, 87, 0.14);
+}
+
+/* Tarayıcı Autofill koyu tema uyumu */
+.form input:-webkit-autofill,
+.form input:-webkit-autofill:hover,
+.form input:-webkit-autofill:focus,
+.form input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 30px var(--input-bg) inset !important;
+  -webkit-text-fill-color: var(--text) !important;
+  caret-color: var(--text);
+  border: 1px solid var(--input-border);
+  transition: background-color 5000s ease-in-out 0s;
+}
+
 .form .checkbox {
-  flex-direction: row; align-items: center; gap: .4rem;
+  flex-direction: row;
+  align-items: center;
+  gap: .5rem;
   font-size: .9rem;
+  cursor: pointer;
 }
 .form.inline {
   flex-direction: row;
@@ -295,11 +347,6 @@ button:hover { filter: brightness(1.1); }
 .danger-zone {
   border-color: #7f1d1d;
   background: rgba(127, 29, 29, 0.15);
-}
-
-@media (max-width: 720px) {
-  .topbar { flex-direction: column; align-items: flex-start; gap: .5rem; padding: 0.75rem 1rem; }
-  .topbar-right { width: 100%; }
 }
 
 /* ---------- Masalar sekmesi ---------- */
@@ -703,6 +750,8 @@ button.btn-green:disabled { opacity: .5; }
 
 /* ---------- Mobil uyum ---------- */
 @media (max-width: 720px) {
+  .topbar { flex-direction: column; align-items: flex-start; gap: .5rem; padding: 0.75rem 1rem; }
+  .topbar-right { width: 100%; }
   .hud { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hud-box:nth-child(3) { grid-column: span 2; }
   .arena,
@@ -711,7 +760,11 @@ button.btn-green:disabled { opacity: .5; }
     border-radius: 28px;
     padding: 1.15rem 0.9rem 1.35rem;
   }
-  .topbar { padding: 0.75rem 1rem; }
+}
+
+@media (max-width: 560px) {
+  .brand-logo { height: 64px; }
+  .lang-bar { width: 100%; }
 }
 
 /* ==========================================================================
@@ -847,66 +900,5 @@ button.btn-green:disabled { opacity: .5; }
   .hud-box:nth-child(3) {
     animation: none !important;
     transition: none !important;
-  }
-}
-
-/* Auth header: logo + başlık ve dil çubuğu dengesi */
-.auth-header {
-  max-width: 520px;
-  width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
-  margin-bottom: 1rem;
-}
-
-.brand-lockup {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.7rem;
-  min-width: 0;
-}
-
-.brand-logo {
-  width: 56px;
-  height: 56px;
-  flex: 0 0 56px;
-  object-fit: contain;
-  border-radius: 12px;
-  padding: 4px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-  display: block;
-}
-
-.auth-header h1 {
-  font-size: 1.35rem;
-  font-weight: 800;
-  line-height: 1.15;
-  white-space: nowrap;
-  margin: 0;
-  background: linear-gradient(90deg, #fff, var(--gold));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.auth-wrap .card {
-  max-width: 520px;
-}
-
-@media (max-width: 560px) {
-  .auth-header {
-    justify-content: center;
-  }
-  .brand-logo {
-    width: 48px;
-    height: 48px;
-    flex-basis: 48px;
-  }
-  .lang-bar {
-    width: 100%;
-    justify-content: center;
   }
 }
