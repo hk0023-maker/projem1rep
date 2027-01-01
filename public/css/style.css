@@ -60,17 +60,21 @@ button, input, select { font: inherit; }
 
 /* ---------- Auth sayfası (Logo + Dil Çubuğu + Kart) ---------- */
 .auth-wrap {
-  padding-top: 96px;
-}
-
-.auth-header {
   width: 100%;
-  max-width: 440px;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.9rem;
-  margin-bottom: 1.25rem;
+  justify-content: center;
+  padding: 96px 20px 28px;
+}
+
+.auth-header,
+.auth-wrap .card {
+  width: 100%;
+  max-width: 440px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .brand-lockup {
