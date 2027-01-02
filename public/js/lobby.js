@@ -32,7 +32,37 @@
     bindActions();
     initTablesUi();
     initWs();
+
+    // Profil sekmesi açıkken sayfaya geri dönüldüğünde bakiyeyi yenile
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && isProfileTabActive()) {
+        refreshProfileChips();
+      }
+    });
+
     await refreshAll();
+  }
+
+  function isProfileTabActive() {
+    const panel = document.getElementById('tab-profile');
+    return panel && !panel.classList.contains('hidden');
+  }
+
+  // ---------- PROFILE CHIPS REFRESH ----------
+  async function refreshProfileChips() {
+    try {
+      const { user } = await api('/users/me');
+      if (!user) return;
+      me = user;
+      const chipsEl = document.getElementById('p-chips');
+      if (chipsEl) chipsEl.textContent = user.chips ?? '—';
+      const emailEl = document.getElementById('p-email');
+      if (emailEl) emailEl.textContent = user.email;
+      const nickEl = document.getElementById('p-nickname');
+      if (nickEl) nickEl.textContent = user.nickname;
+      const who = document.getElementById('whoami');
+      if (who) who.textContent = `@${user.nickname}`;
+    } catch { /* ignore */ }
   }
 
   // ---------- TABS ----------
@@ -44,6 +74,11 @@
         ['tables', 'social', 'profile'].forEach((id) => {
           document.getElementById('tab-' + id).classList.toggle('hidden', id !== tab.dataset.tab);
         });
+
+        // Profil sekmesine geçildiğinde bakiyeyi yenile
+        if (tab.dataset.tab === 'profile') {
+          refreshProfileChips();
+        }
       });
     });
   }
@@ -101,6 +136,8 @@
         me = user;
         document.getElementById('whoami').textContent = `@${me.nickname}`;
         document.getElementById('p-nickname').textContent = me.nickname;
+        const chipsEl = document.getElementById('p-chips');
+        if (chipsEl) chipsEl.textContent = me.chips ?? '—';
         e.target.nickname.value = me.nickname;
         e.target.current_password.value = '';
         e.target.new_password.value = '';
@@ -332,7 +369,7 @@
       return;
     }
 
-  // Masadayım
+    // Masadayım
     const myBox = document.getElementById('my-table-box');
     if (myBox) {
       myBox.innerHTML = '';
@@ -349,20 +386,20 @@
         const btn = document.createElement('button');
         btn.className = 'primary';
         btn.textContent = i18n.t('tables_enter');
-          btn.addEventListener('click', () => {
-            window.location.href = `/table.html?id=${t.id}`;
-          });
-      div.appendChild(btn);
-      myBox.appendChild(div);
-    } else {
+        btn.addEventListener('click', () => {
+          window.location.href = `/table.html?id=${t.id}`;
+        });
+        div.appendChild(btn);
+        myBox.appendChild(div);
+      } else {
         const p = document.createElement('p');
         p.className = 'muted';
         p.textContent = i18n.t('list_empty');
         myBox.appendChild(p);
+      }
     }
-  }
 
-  // Davet edildiğin masalar
+    // Davet edildiğin masalar
     renderList('table-invitations-list', data.invitations, (inv) => ({
       text: `${inv.table_name} — @${inv.inviter_nickname} (${inv.capacity} kişilik, ${inv.start_chips} chip)`,
       buttons: [
@@ -373,14 +410,14 @@
       ],
     }));
 
-  // Açık masalar
+    // Açık masalar
     renderList('open-tables-list', data.openTables, (t) => ({
       text: `${t.name} — @${t.owner_nickname} (${t.occupied + t.reserved}/${t.capacity}, ${t.openSeats} boş)`,
       buttons: t.openSeats > 0
         ? [{ label: i18n.t('tables_join'), cls: 'primary', fn: () => joinTable(t.id) }]
         : [],
     }));
-}
+  }
 
   async function tableInvitationAction(id, action) {
     try {
@@ -417,6 +454,7 @@
           const msg = JSON.parse(ev.data);
           if (msg.type === 'tables_changed') {
             refreshTables();
+            if (isProfileTabActive()) refreshProfileChips();
           }
         } catch { /* ignore */ }
       };
