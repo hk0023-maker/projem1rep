@@ -11,7 +11,7 @@ router.use(requireAuth);
 // GET /api/users/me
 router.get('/me', async (req, res) => {
   const { rows } = await query(
-    'SELECT id, email, nickname, locale, created_at, last_login_at FROM users WHERE id = $1',
+    'SELECT id, email, nickname, locale, chips, created_at, last_login_at FROM users WHERE id = $1',
     [req.user.sub]
   );
   if (!rows[0]) return res.status(404).json({ error: 'not_found' });
