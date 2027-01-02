@@ -149,6 +149,16 @@
   "game_hand_flush": "Renk",
   "game_hand_full_house": "Full House",
   "game_hand_four_of_a_kind": "Kare",
-  "game_hand_straight_flush": "Sıralı Renk"
+  "game_hand_straight_flush": "Sıralı Renk",
+  "profile_avatar_title": "Avatar",
+  "avatar_browse": "Avatar Seç",
+  "avatar_remove": "Avatarı Kaldır",
+  "avatar_choose": "Avatar Seç",
+  "avatar_search_placeholder": "Avatar ara...",
+  "avatar_category_all": "Tümü",
+  "avatar_removed": "Avatar kaldırıldı.",
+  "avatar_updated": "Avatar güncellendi.",
+  "avatar_load_error": "Avatarlar yüklenemedi.",
+  "btn_close": "Kapat"
   
 }
