@@ -11,6 +11,8 @@ const friendRoutes = require('./routes/friends');
 const groupRoutes = require('./routes/groups');
 const tableRoutes = require('./routes/tables');
 const { apiLimiter, authLimiter } = require('./middleware/rateLimit');
+const avatarRoutes = require('./routes/avatars');
+
 
 const app = express();
 
@@ -52,6 +54,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/friends', friendRoutes);
 app.use('/api/groups', groupRoutes);
 app.use('/api/tables', tableRoutes);
+app.use('/api/avatars', avatarRoutes);
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 

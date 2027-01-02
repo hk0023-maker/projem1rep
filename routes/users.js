@@ -1,21 +1,55 @@
 const express = require('express');
 const argon2 = require('argon2');
 const { query } = require('../db');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, clearAuthCookies } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
-const { clearAuthCookies } = require('../middleware/auth');
 
 const router = express.Router();
 router.use(requireAuth);
 
+async function fetchMe(userId) {
+  const { rows } = await query(
+    `SELECT u.id, u.email, u.nickname, u.locale, u.chips, u.created_at, u.last_login_at,
+            u.avatar_id,
+            a.file_path   AS avatar_path,
+            a.name        AS avatar_name,
+            a.category    AS avatar_category,
+            a.subcategory AS avatar_subcategory
+     FROM users u
+     LEFT JOIN avatar_repo a ON a.id = u.avatar_id
+     WHERE u.id = $1`,
+    [userId]
+  );
+  if (!rows[0]) return null;
+  const u = rows[0];
+  return {
+    id: u.id,
+    email: u.email,
+    nickname: u.nickname,
+    locale: u.locale,
+    chips: u.chips,
+    created_at: u.created_at,
+    last_login_at: u.last_login_at,
+    avatar: u.avatar_id ? {
+      id: u.avatar_id,
+      path: u.avatar_path,
+      name: u.avatar_name,
+      category: u.avatar_category,
+      subcategory: u.avatar_subcategory,
+    } : null,
+  };
+}
+
 // GET /api/users/me
 router.get('/me', async (req, res) => {
-  const { rows } = await query(
-    'SELECT id, email, nickname, locale, chips, created_at, last_login_at FROM users WHERE id = $1',
-    [req.user.sub]
-  );
-  if (!rows[0]) return res.status(404).json({ error: 'not_found' });
-  res.json({ user: rows[0] });
+  try {
+    const user = await fetchMe(req.user.sub);
+    if (!user) return res.status(404).json({ error: 'not_found' });
+    res.json({ user });
+  } catch (err) {
+    console.error('[users.get]', err);
+    res.status(500).json({ error: 'server_error' });
+  }
 });
 
 // PATCH /api/users/me
@@ -37,15 +71,20 @@ router.patch('/me', validate('updateProfile'), async (req, res) => {
       fields.push(`password_hash = $${idx++}`); values.push(hash);
     }
 
-    if (fields.length === 0) return res.json({ ok: true });
+    if (fields.length === 0) {
+      // Değişiklik yok; yine de güncel user (avatar dahil) dön
+      const user = await fetchMe(req.user.sub);
+      return res.json({ ok: true, user });
+    }
 
     values.push(req.user.sub);
-    const { rows } = await query(
-      `UPDATE users SET ${fields.join(', ')} WHERE id = $${idx}
-       RETURNING id, email, nickname, locale`,
+    await query(
+      `UPDATE users SET ${fields.join(', ')} WHERE id = $${idx}`,
       values
     );
-    res.json({ user: rows[0] });
+
+    const user = await fetchMe(req.user.sub);
+    res.json({ ok: true, user });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'nickname_taken' });
     console.error('[users.patch]', err);
