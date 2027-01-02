@@ -1,11 +1,11 @@
 const express = require('express');
 const { query } = require('../db');
-const { authRequired } = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
 // GET /api/avatars?category=&subcategory=&q=&page=&limit=
-router.get('/', authRequired, async (req, res) => {
+router.get('/', requireAuth, async (req, res) => {
   try {
     const { category, subcategory, q } = req.query;
     const page = Math.max(1, Number(req.query.page) || 1);
@@ -49,7 +49,7 @@ router.get('/', authRequired, async (req, res) => {
 });
 
 // GET /api/avatars/categories
-router.get('/categories', authRequired, async (req, res) => {
+router.get('/categories', requireAuth, async (req, res) => {
   try {
     const { rows } = await query(
       `SELECT category, subcategory, COUNT(*)::int AS count
@@ -70,7 +70,7 @@ router.get('/categories', authRequired, async (req, res) => {
 });
 
 // PATCH /api/avatars/me  { avatarId } veya { avatarId: null }
-router.patch('/me', authRequired, async (req, res) => {
+router.patch('/me', requireAuth, async (req, res) => {
   try {
     const { avatarId } = req.body || {};
     if (avatarId === null || avatarId === undefined) {
