@@ -29,17 +29,16 @@
     document.getElementById('profile-form').nickname.value = me.nickname;
 
     initAvatarUi();
-      if (me.avatar && me.avatar.path) {
-        const ap = document.getElementById('avatar-preview');
-        if (ap) ap.src = me.avatar.path;
+    if (me.avatar && me.avatar.path) {
+      const ap = document.getElementById('avatar-preview');
+      if (ap) ap.src = me.avatar.path;
     }
-    
+
     bindTabs();
     bindActions();
     initTablesUi();
     initWs();
 
-    // Profil sekmesi açıkken sayfaya geri dönüldüğünde bakiyeyi yenile
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && isProfileTabActive()) {
         refreshProfileChips();
@@ -68,6 +67,8 @@
       if (nickEl) nickEl.textContent = user.nickname;
       const who = document.getElementById('whoami');
       if (who) who.textContent = `@${user.nickname}`;
+      const ap = document.getElementById('avatar-preview');
+      if (ap && user.avatar && user.avatar.path) ap.src = user.avatar.path;
     } catch { /* ignore */ }
   }
 
@@ -80,8 +81,6 @@
         ['tables', 'social', 'profile'].forEach((id) => {
           document.getElementById('tab-' + id).classList.toggle('hidden', id !== tab.dataset.tab);
         });
-
-        // Profil sekmesine geçildiğinde bakiyeyi yenile
         if (tab.dataset.tab === 'profile') {
           refreshProfileChips();
         }
@@ -89,7 +88,7 @@
     });
   }
 
-  // ---------- ACTIONS (mevcut) ----------
+  // ---------- ACTIONS ----------
   function bindActions() {
     document.getElementById('logout-btn').addEventListener('click', async () => {
       await api('/auth/logout', { method: 'POST' }).catch(() => {});
@@ -375,7 +374,6 @@
       return;
     }
 
-    // Masadayım
     const myBox = document.getElementById('my-table-box');
     if (myBox) {
       myBox.innerHTML = '';
@@ -405,7 +403,6 @@
       }
     }
 
-    // Davet edildiğin masalar
     renderList('table-invitations-list', data.invitations, (inv) => ({
       text: `${inv.table_name} — @${inv.inviter_nickname} (${inv.capacity} kişilik, ${inv.start_chips} chip)`,
       buttons: [
@@ -416,7 +413,6 @@
       ],
     }));
 
-    // Açık masalar
     renderList('open-tables-list', data.openTables, (t) => ({
       text: `${t.name} — @${t.owner_nickname} (${t.occupied + t.reserved}/${t.capacity}, ${t.openSeats} boş)`,
       buttons: t.openSeats > 0
@@ -514,12 +510,6 @@
     })[c]);
   }
 
-  document.addEventListener('DOMContentLoaded', boot);
-
-  path = '/opt/projem/app/public/js/lobby.js'
-s = open(path, 'r', encoding='utf-8').read()
-
-block = r'''
   // ---------- AVATAR UI ----------
   let avatarLoaded = false;
   let avatarCurrentCat = '';
@@ -692,4 +682,5 @@ block = r'''
     }
   }
 
+  document.addEventListener('DOMContentLoaded', boot);
 })();
